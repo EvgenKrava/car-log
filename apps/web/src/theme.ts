@@ -43,8 +43,11 @@ export const buildTheme = (mode: 'light' | 'dark'): Theme => {
         // This clamp is CSS-only, so visuals are instant, but MUI's Transition
         // components (e.g. Slide/Grow here) still run their full JS timeout before
         // firing onExited — the unmount is delayed even though nothing visibly moves.
+        // The viewport uses viewport-fit=cover, so the page can extend under the notch in
+        // landscape. The side insets keep content clear of it; they are 0 in portrait.
         styleOverrides: `
-          html { -webkit-tap-highlight-color: transparent; }
+          html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+          body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
           @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after {
               animation-duration: 0.01ms !important;
@@ -86,6 +89,8 @@ export const buildTheme = (mode: 'light' | 'dark'): Theme => {
         defaultProps: { elevation: 0, color: 'default' },
         styleOverrides: {
           root: {
+            // Clears the status bar when the page draws under it (viewport-fit=cover).
+            paddingTop: 'env(safe-area-inset-top)',
             backgroundColor: c.glass,
             backdropFilter: glassBlur,
             WebkitBackdropFilter: glassBlur,
@@ -114,6 +119,8 @@ export const buildTheme = (mode: 'light' | 'dark'): Theme => {
                 width: '100%',
                 maxWidth: '100%',
                 maxHeight: '92vh',
+                // Keep the sheet's last row above the iOS home indicator.
+                paddingBottom: 'env(safe-area-inset-bottom)',
                 borderTopLeftRadius: tokens.radius.sheet,
                 borderTopRightRadius: tokens.radius.sheet,
                 borderBottomLeftRadius: 0,
@@ -156,6 +163,12 @@ export const buildTheme = (mode: 'light' | 'dark'): Theme => {
         styleOverrides: { root: { fontSize: '1.0625rem', fontWeight: 600, lineHeight: 22 / 17 } },
       },
       MuiTextField: { defaultProps: { size: 'small' } },
+      // iOS Safari zooms the page when a focused field's text is below 16px. Every
+      // InputBase (TextField, Select, Autocomplete, search) gets a 16px floor on phones;
+      // larger sizes (e.g. the odometer sheet) are kept.
+      MuiInputBase: {
+        styleOverrides: { input: { [PHONE]: { fontSize: 'max(16px, 1em)' } } },
+      },
       MuiOutlinedInput: {
         styleOverrides: {
           root: { borderRadius: tokens.radius.sm },

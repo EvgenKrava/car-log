@@ -57,7 +57,8 @@ export function InstallPrompt() {
     <Paper
       elevation={8}
       sx={{
-        position: 'fixed', left: 16, right: 16, bottom: { xs: 96, sm: 16 },
+        position: 'fixed', left: 16, right: 16,
+        bottom: { xs: 'calc(env(safe-area-inset-bottom) + 96px)', sm: 'calc(env(safe-area-inset-bottom) + 16px)' },
         zIndex: (t) => t.zIndex.snackbar,
         p: 2, borderRadius: 3, maxWidth: 560, mx: 'auto',
       }}

@@ -291,7 +291,7 @@ export function ChatConversation() {
         onBack={backToList}
         actions={<IconButton onClick={startNewChat} aria-label={t('chat:newChat')} disabled={createSession.isPending} color="inherit"><AddIcon /></IconButton>}
       />
-      <Container maxWidth="md" sx={{ flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column', py: 2 }}>
+      <Container maxWidth="md" sx={{ flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column', pt: 2, pb: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
         <Box sx={{ flexGrow: 1, overflowY: 'auto' }}>
           {session.isLoading ? (
             <Stack spacing={2}>

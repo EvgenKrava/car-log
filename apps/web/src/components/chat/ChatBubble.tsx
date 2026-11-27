@@ -30,6 +30,16 @@ const md = {
     <Box sx={{ borderLeft: 3, borderColor: 'divider', pl: 1.5, my: 0.75, color: 'text.secondary' }}>{children}</Box>
   ),
   hr: () => <Divider sx={{ my: 1 }} />,
+  // GFM tables (e.g. a cost comparison) are wider than a phone. They scroll inside their
+  // own box, so the conversation itself never pans sideways.
+  table: ({ children }: { children?: ReactNode }) => (
+    <Box sx={{ my: 1, overflowX: 'auto' }}>
+      <Box component="table" sx={{
+        borderCollapse: 'collapse', fontSize: '0.875rem',
+        '& th, & td': { px: 1, py: 0.5, borderBottom: 1, borderColor: 'divider', textAlign: 'left', verticalAlign: 'top' },
+      }}>{children}</Box>
+    </Box>
+  ),
   pre: ({ children }: { children?: ReactNode }) => (
     <Box component="pre" sx={{
       my: 1, p: 1.25, borderRadius: 1.5, overflowX: 'auto', fontSize: 12,
@@ -88,7 +98,7 @@ export const ChatBubble = memo(function ChatBubble({ role, content, attachments,
         }}>
           <SmartToyOutlinedIcon sx={{ fontSize: 18 }} />
         </Box>
-        <Box sx={{ minWidth: 0, flexGrow: 1, pt: 0.25 }}>
+        <Box sx={{ minWidth: 0, flexGrow: 1, pt: 0.25, overflowWrap: 'anywhere' }}>
           {attachmentStack}
           {content ? <Markdown remarkPlugins={[remarkGfm]} components={md}>{content}</Markdown> : null}
           {actions.length > 0 && onResolveAction ? (

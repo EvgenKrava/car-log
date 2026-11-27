@@ -68,7 +68,7 @@ export function Garage() {
         )}
       </Container>
       <Fab color="primary" onClick={() => setSheetOpen(true)} aria-label={t('garage:addSheetTitle')}
-        sx={{ position: 'fixed', bottom: 24, right: 24,
+        sx={{ position: 'fixed', bottom: 'calc(env(safe-area-inset-bottom) + 24px)', right: 'calc(env(safe-area-inset-right) + 24px)',
           '@keyframes carlogFabIn': {
             from: { opacity: 0, transform: 'scale(0.8)' },
             to: { opacity: 1, transform: 'scale(1)' },
