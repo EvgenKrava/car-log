@@ -35,6 +35,7 @@ import { route, type ApiEvent, type RouteDeps } from './router';
 import { MalformedBodyError, withErrorHandling } from './errors';
 import { parseGroups } from './admin-guard';
 import { LegacyClaim } from './legacy-claim';
+import { isServiceCall, serviceApiEvent, serviceResult, type ServiceCall, type ServiceResult } from './service-call';
 
 const tableName = process.env.TABLE_NAME ?? '';
 const photosBucket = process.env.PHOTOS_BUCKET ?? '';
@@ -141,9 +142,17 @@ const isNotifyPayload = (e: unknown): e is NotifyWorkPayload =>
   typeof e === 'object' && e !== null && (e as { jobType?: unknown }).jobType === 'notify';
 
 export async function handler(
-  event: APIGatewayProxyEventV2WithJWTAuthorizer | ImportWorkPayload | NotifyWorkPayload,
+  event: APIGatewayProxyEventV2WithJWTAuthorizer | ImportWorkPayload | NotifyWorkPayload | ServiceCall,
   context: Context,
-): Promise<APIGatewayProxyResultV2 | void> {
+): Promise<APIGatewayProxyResultV2 | ServiceResult | void> {
+  // Another Only Tools service (the Assistant) acting for one person; IAM-only, allowlisted routes.
+  if (isServiceCall(event)) {
+    const apiEvent = serviceApiEvent(event);
+    if (!apiEvent) return { status: 403, body: { error: 'service_route_not_allowed' } };
+    const result = await route(deps, apiEvent);
+    return serviceResult(result.statusCode, result.body);
+  }
+
   // Detached worker invocation (async self-invoke) — no API Gateway envelope.
   if (isImportPayload(event)) {
     await runImportJob(
