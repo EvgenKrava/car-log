@@ -3,7 +3,6 @@ import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { LambdaClient, InvokeCommand } from '@aws-sdk/client-lambda';
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
-import { CloudWatchClient } from '@aws-sdk/client-cloudwatch';
 import { SSMClient } from '@aws-sdk/client-ssm';
 import type {
   APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2, Context,
@@ -26,8 +25,7 @@ import { createClaudeProvider } from './llm-factory';
 import { LlmResolver, SwitchableLlmProvider } from './switchable-llm-provider';
 import type { AiSettingsDeps } from './ai-settings-service';
 import { AwsTranscribeProvider } from './transcribe-provider';
-import { AwsCognitoUserAdmin } from './cognito-user-admin';
-import { AwsCloudWatchMetrics } from './cloudwatch-metrics';
+import { CognitoIdentity } from './cognito-identity';
 import { runImportJob, type ImportWorkPayload } from './import-worker';
 import { runNotifyJob, type NotifyWorkPayload } from './notify-worker';
 import { WebPushSender } from './push-sender';
@@ -62,17 +60,16 @@ const aiSettings: AiSettingsDeps = {
 const cars = new DynamoCarRepository(tableName, client);
 const importJobs = new DynamoImportJobRepository(tableName, client);
 const events = new DynamoEventRepository(tableName, client);
-const adminUsers = new AwsCognitoUserAdmin(
+const identity = new CognitoIdentity(
   new CognitoIdentityProviderClient({}),
   process.env.USER_POOL_ID ?? '',
 );
-const metrics = new AwsCloudWatchMetrics(new CloudWatchClient({}));
 const reminders = new DynamoReminderRepository(tableName, client);
 const pushSubs = new DynamoPushSubscriptionRepository(tableName, client);
 const quota = new DynamoUsageQuota(tableName, client);
 const userData = new DynamoUserDataRepository(tableName, client);
 const pushSender = new WebPushSender();
-const legacy = new LegacyClaim(tableName, client, s3, photosBucket, adminUsers);
+const legacy = new LegacyClaim(tableName, client, s3, photosBucket, identity);
 
 const enqueueImport = async (payload: ImportWorkPayload): Promise<void> => {
   await lambda.send(new InvokeCommand({
@@ -132,9 +129,7 @@ const deps: RouteDeps = {
   loadAppShell,
   webOrigin: process.env.WEB_ORIGIN ?? '',
   newId: () => crypto.randomUUID(),
-  adminUsers,
-  metrics,
-  apiId: process.env.API_ID ?? '',
+  identity,
   pushSubs,
   quota,
   userData,

@@ -59,8 +59,7 @@ export class DynamoPushSubscriptionRepository implements PushSubscriptionReposit
     await this.client.send(new PutCommand({ TableName: this.tableName, Item: toRow(merged) }));
   }
 
-  // v1: bounded Scan (same documented trade-off as recentAcrossOwners in
-  // dynamo-event-repository.ts) — reads broadly, doesn't scale; a GSI is the later fix.
+  // v1: bounded Scan — reads broadly, does not scale; a GSI is the later fix.
   // Cap the pages scanned so cost stays bounded; filter to subscription rows in code
   // (FilterExpression can't reference the SK key attribute).
   async listAll(): Promise<PushSubscriptionRecord[]> {

@@ -27,8 +27,6 @@ import { RouteFallback } from './components/RouteFallback';
 const Profile = lazy(() => import('./routes/Profile').then((m) => ({ default: m.Profile })));
 const ChatConversation = lazy(() => import('./routes/ChatConversation').then((m) => ({ default: m.ChatConversation })));
 const PublicVehicle = lazy(() => import('./routes/PublicVehicle').then((m) => ({ default: m.PublicVehicle })));
-const UserManagement = lazy(() => import('./routes/admin/UserManagement').then((m) => ({ default: m.UserManagement })));
-const Dashboard = lazy(() => import('./routes/admin/Dashboard').then((m) => ({ default: m.Dashboard })));
 const AiSettings = lazy(() => import('./routes/admin/AiSettings').then((m) => ({ default: m.AiSettings })));
 const NotFound = lazy(() => import('./routes/NotFound').then((m) => ({ default: m.NotFound })));
 import { PushRefresh } from './components/PushRefresh';
@@ -61,8 +59,8 @@ function Root() {
               <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
               <Route path="/cars/:id" element={<RequireAuth><Vehicle /></RequireAuth>} />
               <Route path="/cars/:id/chat/:sid" element={<RequireAuth><ChatConversation /></RequireAuth>} />
-              <Route path="/admin" element={<RequireAdmin><Dashboard /></RequireAdmin>} />
-              <Route path="/admin/users" element={<RequireAdmin><UserManagement /></RequireAdmin>} />
+              {/* Users and stats moved to onlytools.click/admin; old links open what is left here. */}
+              {['/admin', '/admin/users'].map((p) => <Route key={p} path={p} element={<Navigate to="/admin/ai" replace />} />)}
               <Route path="/admin/ai" element={<RequireAdmin><AiSettings /></RequireAdmin>} />
               <Route path="*" element={<NotFound />} />
             </Routes>

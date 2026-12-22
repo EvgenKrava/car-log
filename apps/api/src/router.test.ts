@@ -14,10 +14,8 @@ import { InMemoryPushSubscriptionRepository } from './in-memory-push-subscriptio
 import { InMemoryUsageQuota } from './in-memory-usage-quota';
 import { InMemoryUserDataRepository } from './in-memory-user-data-repository';
 import { LlmUnavailableError } from './llm-errors';
-import type { PhotoStorage } from '@carlog/domain';
+import type { IdentityDeleter, PhotoStorage } from '@carlog/domain';
 import { parsePlanLimits, type PlanLimits } from '@carlog/domain';
-import type { CognitoUserAdmin } from './cognito-user-admin';
-import type { MetricsPort } from './cloudwatch-metrics';
 
 let cars: InMemoryCarRepository;
 const storage: PhotoStorage = {
@@ -29,21 +27,8 @@ const storage: PhotoStorage = {
   deletePrefix: async () => 0,
 };
 let enqueueSpy: ReturnType<typeof vi.fn>;
-const adminUsers: CognitoUserAdmin = {
-  listUsers: vi.fn(async () => ({ users: [] })),
-  listGroupUsernames: vi.fn(async () => new Set<string>()),
-  addToGroup: vi.fn(async () => {}),
-  removeFromGroup: vi.fn(async () => {}),
-  setEnabled: vi.fn(async () => {}),
-  deleteUser: vi.fn(async () => {}),
-  getSub: vi.fn(async () => null),
-};
-const metrics: MetricsPort = {
-  apiTraffic: vi.fn(async () => []),
-  errorTotals: vi.fn(async () => ({ count4xx: 0, count5xx: 0, p95LatencyMs: 0 })),
-  estimatedCost: vi.fn(async () => ({ currency: 'USD', amount: 0, series: [] })),
-};
-let deps: { cars: InMemoryCarRepository; storage: PhotoStorage; events: InMemoryEventRepository; proofs: InMemoryProofRepository; reminders: InMemoryReminderRepository; llm: InMemoryLlmProvider; sessions: InMemoryChatSessionRepository; transcriber: InMemoryTranscribeProvider; importJobs: InMemoryImportJobRepository; enqueueImport: ReturnType<typeof vi.fn>; loadScanBase64: (key: string) => Promise<string | null>; loadAppShell: () => Promise<string | null>; webOrigin: string; newId: () => string; adminUsers: CognitoUserAdmin; metrics: MetricsPort; apiId: string; pushSubs: InMemoryPushSubscriptionRepository; quota: InMemoryUsageQuota; userData: InMemoryUserDataRepository; aiSettings: AiSettingsDeps; claimLegacy: (sub: string, username: string) => Promise<number>; planLimits?: () => Promise<PlanLimits> };
+const identity: IdentityDeleter = { deleteUser: vi.fn(async () => {}) };
+let deps: { cars: InMemoryCarRepository; storage: PhotoStorage; events: InMemoryEventRepository; proofs: InMemoryProofRepository; reminders: InMemoryReminderRepository; llm: InMemoryLlmProvider; sessions: InMemoryChatSessionRepository; transcriber: InMemoryTranscribeProvider; importJobs: InMemoryImportJobRepository; enqueueImport: ReturnType<typeof vi.fn>; loadScanBase64: (key: string) => Promise<string | null>; loadAppShell: () => Promise<string | null>; webOrigin: string; newId: () => string; identity: IdentityDeleter; pushSubs: InMemoryPushSubscriptionRepository; quota: InMemoryUsageQuota; userData: InMemoryUserDataRepository; aiSettings: AiSettingsDeps; claimLegacy: (sub: string, username: string) => Promise<number>; planLimits?: () => Promise<PlanLimits> };
 beforeEach(() => {
   cars = new InMemoryCarRepository();
   enqueueSpy = vi.fn().mockResolvedValue(undefined);
@@ -60,9 +45,7 @@ beforeEach(() => {
     loadScanBase64: async () => 'BASE64DATA',
     loadAppShell: async () => '<html><head><title>CarLog</title></head></html>', webOrigin: 'https://carlog.example',
     newId: () => crypto.randomUUID(),
-    adminUsers,
-    metrics,
-    apiId: 'api-1',
+    identity,
     pushSubs: new InMemoryPushSubscriptionRepository(),
     quota: new InMemoryUsageQuota(),
     userData: new InMemoryUserDataRepository(),
@@ -717,7 +700,7 @@ describe('DELETE /me', () => {
     expect(await cars.findSharedOwnerId(sharedId)).toBeNull();
     expect(prefixes).toEqual(['proofs/u1/', 'scans/u1/', 'imports/u1/', 'chat/u1/']);
     expect(deps.userData.purged).toEqual(['u1']);
-    expect(adminUsers.deleteUser).toHaveBeenCalledWith('user-1');
+    expect(identity.deleteUser).toHaveBeenCalledWith('user-1');
   });
 
   it('400s without a username claim', async () => {

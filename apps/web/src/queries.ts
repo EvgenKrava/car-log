@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './auth';
 import type { CreateCarInput, CreateEventInput, CreateReminderInput, CompleteReminderInput, Event, CarExport, SetSharingInput, UpdateAiSettingsInput, TestAiSettingsInput } from '@carlog/contracts';
-import { createCar, deleteCar, getCar, listCars, updateCar, setCarSharing, getPublicCar, getEvents, createEvent, updateEvent, deleteEvent, listProofs, uploadProof, deleteProof, extractEvents, presignImportTxt, createImportJob, getImportJob, latestImportJob, deleteImportJob, uploadToS3, presignScan, extractFromScan, importCar, listChatSessions, createChatSession, getChatSession, renameChatSession, deleteChatSession, postChatMessage, resolveChatAction, uploadChatAttachment, transcribeAudio, getReminders, createReminder, updateReminder, deleteReminder, completeReminder, listUsers, getMetrics, setUserAdmin, setUserEnabled, deleteUser, deleteMe, getAiSettings, updateAiSettings, testAiSettings } from './api-client';
+import { createCar, deleteCar, getCar, listCars, updateCar, setCarSharing, getPublicCar, getEvents, createEvent, updateEvent, deleteEvent, listProofs, uploadProof, deleteProof, extractEvents, presignImportTxt, createImportJob, getImportJob, latestImportJob, deleteImportJob, uploadToS3, presignScan, extractFromScan, importCar, listChatSessions, createChatSession, getChatSession, renameChatSession, deleteChatSession, postChatMessage, resolveChatAction, uploadChatAttachment, transcribeAudio, getReminders, createReminder, updateReminder, deleteReminder, completeReminder, deleteMe, getAiSettings, updateAiSettings, testAiSettings } from './api-client';
 import { prepareScanFile } from './lib/prepare-scan';
 
 export function useCars() {
@@ -225,37 +225,6 @@ export function useCompleteReminder(carId: string) {
       void qc.invalidateQueries({ queryKey: ['cars', carId] });
       void qc.invalidateQueries({ queryKey: ['cars'] });
     },
-  });
-}
-
-export function useAdminUsers() {
-  const { accessToken } = useAuth(); const token = accessToken ?? '';
-  return useQuery({ queryKey: ['admin', 'users'], queryFn: () => listUsers(token), enabled: Boolean(token) });
-}
-export function useAdminMetrics() {
-  const { accessToken } = useAuth(); const token = accessToken ?? '';
-  return useQuery({ queryKey: ['admin', 'metrics'], queryFn: () => getMetrics(token), enabled: Boolean(token), staleTime: 5 * 60_000 });
-}
-export function useSetUserAdmin() {
-  const { accessToken } = useAuth(); const token = accessToken ?? ''; const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ username, makeAdmin }: { username: string; makeAdmin: boolean }) =>
-      setUserAdmin(token, username, makeAdmin),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
-  });
-}
-export function useSetUserEnabled() {
-  const { accessToken } = useAuth(); const token = accessToken ?? ''; const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ username, enabled }: { username: string; enabled: boolean }) => setUserEnabled(token, username, enabled),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
-  });
-}
-export function useDeleteUser() {
-  const { accessToken } = useAuth(); const token = accessToken ?? ''; const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ username }: { username: string }) => deleteUser(token, username),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
   });
 }
 

@@ -28,7 +28,6 @@ resource "aws_lambda_function" "api" {
       TABLE_NAME          = aws_dynamodb_table.main.name
       PHOTOS_BUCKET       = aws_s3_bucket.photos.bucket
       USER_POOL_ID        = nonsensitive(data.aws_ssm_parameter.pool_id.value)
-      API_ID              = aws_apigatewayv2_api.main.id
       VAPID_PUBLIC_KEY    = nonsensitive(data.aws_ssm_parameter.vapid_public.value)
       VAPID_PRIVATE_KEY   = data.aws_ssm_parameter.vapid_private.value
       VAPID_SUBJECT       = "mailto:admin@carlog.app"
@@ -93,19 +92,17 @@ data "aws_iam_policy_document" "api" {
     actions   = ["lambda:InvokeFunction"]
     resources = ["arn:aws:lambda:${var.region}:${local.account_id}:function:${local.fn_name}"]
   }
-  # Shared pool: the app only manages its own groups and reads users. It never deletes an
+  # Shared pool: the app only reads a user's email and removes its own roles. It never deletes an
   # Only Tools account; "delete" in CarLog removes the carlog-user role.
   statement {
     actions = [
-      "cognito-idp:ListUsersInGroup",
-      "cognito-idp:AdminAddUserToGroup",
       "cognito-idp:AdminRemoveUserFromGroup",
       "cognito-idp:AdminGetUser",
     ]
     resources = [nonsensitive(data.aws_ssm_parameter.pool_arn.value)]
   }
   statement {
-    actions   = ["cloudwatch:GetMetricData", "transcribe:StartStreamTranscription"]
+    actions   = ["transcribe:StartStreamTranscription"]
     resources = ["*"]
   }
   statement {

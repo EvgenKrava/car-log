@@ -1,5 +1,5 @@
 import { CreateCarSchema, SetSharingSchema } from '@carlog/contracts';
-import { CarNotFoundError, createCar, nowIso, consumeQuota, assertCanAddCar, consumeMonthlyScan, planOf, DEFAULT_PLAN_LIMITS, type PlanLimits, type CarRepository, type PhotoStorage, type EventRepository, type ProofRepository, type LlmProvider, type ReminderRepository, type ChatSessionRepository, type UsageQuota, type UserDataRepository } from '@carlog/domain';
+import { CarNotFoundError, createCar, nowIso, consumeQuota, assertCanAddCar, consumeMonthlyScan, planOf, DEFAULT_PLAN_LIMITS, type PlanLimits, type CarRepository, type PhotoStorage, type EventRepository, type ProofRepository, type LlmProvider, type ReminderRepository, type ChatSessionRepository, type UsageQuota, type UserDataRepository, type IdentityDeleter } from '@carlog/domain';
 import { ok, withErrorHandling, type ApiResult } from './errors';
 import { handleEventRoute } from './event-routes';
 import { handleReminderRoute } from './reminder-routes';
@@ -20,8 +20,6 @@ import { quotaKindFor } from './quota-gate';
 import { hasAccess, isAdmin } from './admin-guard';
 import type { ImportJobRepository } from './import-job-repository';
 import type { ImportWorkPayload } from './import-worker';
-import type { CognitoUserAdmin } from './cognito-user-admin';
-import type { MetricsPort } from './cloudwatch-metrics';
 import type { PushSubscriptionRepository } from './push-subscription-repository';
 
 export type ApiEvent = {
@@ -48,9 +46,7 @@ export type RouteDeps = {
   loadAppShell: () => Promise<string | null>;
   webOrigin: string;
   newId: () => string;
-  adminUsers: CognitoUserAdmin;
-  metrics: MetricsPort;
-  apiId: string;
+  identity: IdentityDeleter;
   pushSubs: PushSubscriptionRepository;
   quota: UsageQuota;
   userData: UserDataRepository;
@@ -96,20 +92,14 @@ export function route(deps: RouteDeps, event: ApiEvent): Promise<ApiResult> {
 
     if (path === '/me') {
       const result = await handleMeRoute(
-        { cars: deps.cars, storage: deps.storage, userData: deps.userData, identity: deps.adminUsers, claimLegacy: deps.claimLegacy },
+        { cars: deps.cars, storage: deps.storage, userData: deps.userData, identity: deps.identity, claimLegacy: deps.claimLegacy },
         event, ownerId,
       );
       if (result) return result;
     }
 
     if (path.startsWith('/admin/')) {
-      const result = await handleAdminRoute(
-        {
-          users: deps.adminUsers, metrics: deps.metrics, events: deps.events, apiId: deps.apiId,
-          cars: deps.cars, storage: deps.storage, userData: deps.userData, ai: deps.aiSettings,
-        },
-        event,
-      );
+      const result = await handleAdminRoute({ ai: deps.aiSettings }, event);
       if (result) return result;
     }
 
