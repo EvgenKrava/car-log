@@ -42,8 +42,12 @@ const toForm = (r: Reminder): CreateReminderInput => ({
 });
 
 export function ReminderFormDialog({
-  open, onClose, carId, mode, reminder,
-}: { open: boolean; onClose: () => void; carId: string; mode: 'create' | 'edit'; reminder?: Reminder }) {
+  open, onClose, carId, mode, reminder, initial,
+}: {
+  open: boolean; onClose: () => void; carId: string; mode: 'create' | 'edit'; reminder?: Reminder;
+  /** Create mode only: values a ready-made reminder starts with. */
+  initial?: CreateReminderInput;
+}) {
   const { t } = useTranslation(['reminders', 'event', 'common']);
   const create = useCreateReminder(carId);
   const update = useUpdateReminder(carId);
@@ -56,8 +60,8 @@ export function ReminderFormDialog({
 
   useEffect(() => {
     if (!open) return;
-    reset(mode === 'edit' && reminder ? toForm(reminder) : EMPTY);
-  }, [open, mode, reminder, reset]);
+    reset(mode === 'edit' && reminder ? toForm(reminder) : initial ?? EMPTY);
+  }, [open, mode, reminder, initial, reset]);
 
   const onSubmit = handleSubmit(async (data) => {
     if (mode === 'edit' && reminder) await update.mutateAsync({ reminderId: reminder.id, input: data });
