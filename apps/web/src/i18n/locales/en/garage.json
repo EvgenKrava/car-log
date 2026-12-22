@@ -20,5 +20,15 @@
   "notificationsCount_one": "{{count}} reminder needs attention",
   "notificationsCount_other": "{{count}} reminders need attention",
   "nothingDue": "Nothing is due. All good.",
-  "title": "Garage"
+  "title": "Garage",
+  "importSameCar": "This car is already in your garage: {{name}}.",
+  "importSimilarCar": "This car seems to be in your garage already: {{name}}.",
+  "importMissing": "Records in the file that it doesn't have yet: {{missing}} of {{total}}.",
+  "importNothingNew": "It already has every record from the file.",
+  "importNoReminders": "Reminders from the file won't be added to it.",
+  "importAddMissing_one": "Add {{count}} record to this car",
+  "importAddMissing_other": "Add {{count}} records to this car",
+  "importOpenExisting": "Open this car",
+  "importSeparate": "Import as a separate car",
+  "importAddFailed": "Couldn't add all the records. Please try again."
 }

@@ -53,5 +53,12 @@
   "scanPickCta": "Выберите фото или PDF",
   "scanPickHint": "или перетащите сюда  ·  JPEG, PNG, HEIC или PDF",
   "scanStart": "Прочитать документ",
-  "uploadHint": "или перетащите сюда  ·  .txt, .md, .csv, .log"
+  "uploadHint": "или перетащите сюда  ·  .txt, .md, .csv, .log",
+  "dupSummary_one": "{{count}} запись похожа на ту, что уже есть в истории.",
+  "dupSummary_few": "{{count}} записи похожи на те, что уже есть в истории.",
+  "dupSummary_many": "{{count}} записей похожи на те, что уже есть в истории.",
+  "dupSummary_other": "{{count}} записи похожи на те, что уже есть в истории.",
+  "dupRemove": "Убрать похожие",
+  "dupHint": "Похоже, уже есть: {{record}}",
+  "dupAll": "Новых записей нет: всё это уже есть в истории."
 }

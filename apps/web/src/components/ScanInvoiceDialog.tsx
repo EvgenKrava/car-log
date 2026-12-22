@@ -13,7 +13,9 @@ import { useQuotaMessage } from '../lib/use-quota-message';
 import { planLimitInfo } from '../lib/api-error';
 import { PlanLimitAlert } from './PlanLimitAlert';
 import { EVENT_CATEGORIES, maxScanSize, type CandidateEvent } from '@carlog/contracts';
-import { useExtractFromScan, useCreateEvent } from '../queries';
+import { DuplicateDraftHint, DuplicateDraftsAlert } from './DuplicateDrafts';
+import { findSimilarRecord } from '../lib/duplicates';
+import { useEvents, useExtractFromScan, useCreateEvent } from '../queries';
 import { useAuth } from '../auth';
 import { confirmProofFromScan } from '../api-client';
 
@@ -33,8 +35,13 @@ export function ScanInvoiceDialog({ carId, open, onClose }: { carId: string; ope
   const [error, setError] = useState<string | null>(null);
   const [planError, setPlanError] = useState<unknown>(null);
   const [committing, setCommitting] = useState(false);
+  const [onlyDuplicates, setOnlyDuplicates] = useState(false);
   const [attachWarning, setAttachWarning] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { data: history } = useEvents(carId);
+  // Quiet while adding: a draft just saved would flag its neighbours from the same invoice.
+  const similar = drafts.map((d) => (committing ? undefined : findSimilarRecord(d, history ?? [])));
 
   const reset = () => {
     setPhase('input');
@@ -44,6 +51,7 @@ export function ScanInvoiceDialog({ carId, open, onClose }: { carId: string; ope
     setError(null);
     setPlanError(null);
     setCommitting(false);
+    setOnlyDuplicates(false);
     setAttachWarning(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -152,6 +160,12 @@ export function ScanInvoiceDialog({ carId, open, onClose }: { carId: string; ope
     setDrafts((prev) => prev.map((d, idx) => (idx === i ? { ...d, ...p } : d)));
 
   const remove = (i: number) => setDrafts((prev) => prev.filter((_, idx) => idx !== i));
+
+  const removeDuplicates = () => {
+    const rest = drafts.filter((_, i) => !similar[i]);
+    setDrafts(rest);
+    setOnlyDuplicates(rest.length === 0);
+  };
 
   const onCommit = async () => {
     if (!scanData) return;
@@ -273,13 +287,14 @@ export function ScanInvoiceDialog({ carId, open, onClose }: { carId: string; ope
           </Stack>
         ) : drafts.length === 0 ? (
           <Typography color="text.secondary" sx={{ mt: 1 }}>
-            {t('import:empty')}
+            {t(onlyDuplicates ? 'import:dupAll' : 'import:empty')}
           </Typography>
         ) : (
           <Stack spacing={2} sx={{ mt: 1 }}>
             <Typography variant="subtitle2">
               {t('import:reviewTitle', { count: drafts.length })}
             </Typography>
+            <DuplicateDraftsAlert count={similar.filter(Boolean).length} onRemove={removeDuplicates} />
             {drafts.map((d, i) => (
               <Box key={i} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
                 <Stack direction="row" justifyContent="flex-end">
@@ -288,6 +303,7 @@ export function ScanInvoiceDialog({ carId, open, onClose }: { carId: string; ope
                   </IconButton>
                 </Stack>
                 <Stack spacing={1.5}>
+                  {similar[i] ? <DuplicateDraftHint record={similar[i]} /> : null}
                   <TextField
                     label={t('event:category')}
                     select

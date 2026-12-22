@@ -10,6 +10,7 @@ import { ShareSettingsSchema, type Car, type SetSharingInput } from '@carlog/con
 import { currentLanguage } from '../i18n/resolve-language';
 import { carTitle } from '../lib/sale-page';
 import { useSetCarSharing } from '../queries';
+import { ListingText } from './ListingText';
 import { Modal } from './ui/Modal';
 
 type ShareCarDialogProps = {
@@ -131,6 +132,7 @@ export function ShareCarDialog({ open, onClose, car }: ShareCarDialogProps) {
                 {t('share:open')}
               </Button>
             </Stack>
+            <ListingText car={car} settings={settings} link={link} />
           </>
         ) : null}
       </Stack>

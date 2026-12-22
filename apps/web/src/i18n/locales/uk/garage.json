@@ -22,5 +22,17 @@
   "notificationsCount_many": "{{count}} нагадувань потребують уваги",
   "notificationsCount_other": "{{count}} нагадування потребують уваги",
   "nothingDue": "Нічого не горить. Усе гаразд.",
-  "title": "Гараж"
+  "title": "Гараж",
+  "importSameCar": "Це авто вже є в гаражі: {{name}}.",
+  "importSimilarCar": "Схоже, це авто вже є в гаражі: {{name}}.",
+  "importMissing": "Записів із файлу, яких у ньому ще немає: {{missing}} з {{total}}.",
+  "importNothingNew": "Усі записи з файлу в ньому вже є.",
+  "importNoReminders": "Нагадування з файлу до нього не додаються.",
+  "importAddMissing_one": "Додати {{count}} запис до цього авто",
+  "importAddMissing_few": "Додати {{count}} записи до цього авто",
+  "importAddMissing_many": "Додати {{count}} записів до цього авто",
+  "importAddMissing_other": "Додати {{count}} запису до цього авто",
+  "importOpenExisting": "Відкрити це авто",
+  "importSeparate": "Імпортувати як окреме авто",
+  "importAddFailed": "Не вдалося додати всі записи. Спробуйте ще раз."
 }
