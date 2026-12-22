@@ -1,18 +1,23 @@
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  Box, Button, Card, CardContent, Chip, Container, Link, Stack, Typography, useTheme,
+  Alert, Box, Button, Card, CardContent, Container, Stack, Typography, useTheme,
 } from '@mui/material';
-import DirectionsCarFilledIcon from '@mui/icons-material/DirectionsCarFilled';
 import LocalGasStationIcon from '@mui/icons-material/LocalGasStation';
 import EvStationIcon from '@mui/icons-material/EvStation';
+import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import type { EventCategory, FuelType, PublicCar, PublicEvent } from '@carlog/contracts';
 import { usePublicCar } from '../queries';
 import { CATEGORY_META, categoryTint } from '../lib/event-category';
 import { formatDate, formatNumber } from '../i18n/format';
 import { VehicleHeroSkeleton, TimelineEntrySkeleton } from '../components/ui/skeletons';
 import { EmptyState } from '../components/ui/EmptyState';
-import { GARAGE_PATH } from '../lib/paths';
+import { formatCost } from '../lib/format-cost';
+import { carTitle, eventsByYear, ownLogUrl, partLabel, periodLabel, spendLabel } from '../lib/sale-page';
+import { saveSalePdf } from '../lib/sale-pdf';
+import { modeColors } from '../theme';
+import { todayISO } from '../lib/reminder-view';
 
 const FUEL_ICONS: Record<FuelType, React.ReactNode> = {
   petrol: <LocalGasStationIcon sx={{ fontSize: 16 }} />,
@@ -47,73 +52,68 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+const eventDay = (date: string, lang: string) => formatDate(`${date}T00:00:00.000Z`, lang);
+
+function CategoryDot({ category, size = 34 }: { category: EventCategory; size?: number }) {
+  const { t } = useTranslation(['event']);
+  const theme = useTheme();
+  const { color, Icon } = CATEGORY_META[category];
+  return (
+    <Box
+      role="img"
+      aria-label={t(`event:category_${category}`)}
+      sx={{
+        width: size, height: size, borderRadius: '50%', flexShrink: 0,
+        display: 'grid', placeItems: 'center',
+        color, bgcolor: categoryTint(color, theme.palette.mode),
+      }}
+    >
+      <Icon sx={{ fontSize: size * 0.56 }} />
+    </Box>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography variant="caption" color="text.secondary" component="div">{label}</Typography>
+      <Typography sx={{ fontWeight: 800, overflowWrap: 'anywhere' }}>{value}</Typography>
+    </Box>
+  );
+}
+
 function PublicHero({ car }: { car: PublicCar }) {
   const { t, i18n } = useTranslation(['share', 'car', 'vehicle']);
-  const title = car.nickname || `${car.make} ${car.model}`;
-  const hasNickname = Boolean(car.nickname);
-  const fuelDisplay = t(`car:fuelType_${car.fuelType}`);
-  const mileageDisplay = car.mileage > 0 ? `${formatNumber(car.mileage, i18n.language)} ${t('vehicle:mileageUnit')}` : t('vehicle:statNotRecorded');
+  const lang = i18n.language;
+  const { summary } = car;
+  const facts = [
+    { label: t('vehicle:statOdometer'), value: car.mileage > 0 ? `${formatNumber(car.mileage, lang)} ${t('vehicle:mileageUnit')}` : '' },
+    { label: t('share:records'), value: String(summary.recordCount) },
+    { label: t('share:period'), value: periodLabel(summary) },
+    { label: t('share:spent'), value: spendLabel(summary.spend, lang) },
+  ].filter((f) => f.value);
 
   return (
-    <Card sx={{ overflow: 'hidden' }}>
-      <Box
-        sx={{
-          background: (theme) =>
-            theme.palette.mode === 'dark'
-              ? 'linear-gradient(135deg, rgba(255,122,69,0.20) 0%, rgba(255,122,69,0.05) 55%, transparent 100%)'
-              : 'linear-gradient(135deg, rgba(255,122,69,0.10) 0%, rgba(255,122,69,0.03) 55%, transparent 100%)',
-        }}
-      >
-        <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
-          <Stack direction="row" alignItems="flex-start" spacing={{ xs: 1.5, sm: 2 }}>
-            <Box
-              sx={{
-                width: 56,
-                height: 56,
-                borderRadius: 3,
-                display: { xs: 'none', sm: 'grid' },
-                placeItems: 'center',
-                flexShrink: 0,
-                color: 'primary.main',
-                bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255,122,69,0.18)' : 'rgba(255,122,69,0.10)'),
-              }}
-            >
-              <DirectionsCarFilledIcon sx={{ fontSize: 30 }} />
-            </Box>
-
-            <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-              <Typography variant="h4" sx={{ fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.15 }}>
-                {title}
-              </Typography>
-              <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.75, flexWrap: 'wrap', rowGap: 0.75 }}>
-                <Typography color="text.secondary" variant="body2" sx={{ fontWeight: 500 }}>
-                  {hasNickname ? `${car.make} ${car.model} · ` : ''}{car.year}
-                </Typography>
-                <Stack direction="row" spacing={0.5} alignItems="center" sx={{ color: 'text.secondary' }}>
-                  {FUEL_ICONS[car.fuelType]}
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                    {fuelDisplay}
-                    {car.engineVolume ? ` ${formatNumber(car.engineVolume, i18n.language)}L` : ''}
-                  </Typography>
-                </Stack>
-              </Stack>
-            </Box>
-
-            <Chip label={t('share:readOnly')} size="small" sx={{ flexShrink: 0 }} />
-          </Stack>
-        </CardContent>
-      </Box>
-
-      <CardContent sx={{ p: { xs: 2.5, sm: 3 }, pt: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2.5, sm: 3 } } }}>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ color: 'text.secondary' }}>
-          <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-            {t('vehicle:statOdometer')}
+    <Card>
+      <CardContent sx={{ p: { xs: 2.5, sm: 3 }, '&:last-child': { pb: { xs: 2.5, sm: 3 } } }}>
+        <Typography variant="body2" sx={{ fontWeight: 800, color: (theme) => modeColors(theme).accentText }}>{t('share:historyBadge')}</Typography>
+        <Typography variant="h4" component="h1" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{carTitle(car)}</Typography>
+        <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.75, color: 'text.secondary' }}>
+          {FUEL_ICONS[car.fuelType]}
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>
+            {[
+              car.year, t(`car:fuelType_${car.fuelType}`),
+              car.engineVolume ? `${formatNumber(car.engineVolume, lang)} L` : null,
+            ].filter(Boolean).join(' · ')}
           </Typography>
-          <Typography sx={{ fontWeight: 700 }}>{mileageDisplay}</Typography>
         </Stack>
 
+        <Box sx={{ mt: 2.5, display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr 1fr', sm: `repeat(${facts.length}, 1fr)` } }}>
+          {facts.map((f) => <Fact key={f.label} {...f} />)}
+        </Box>
+
         {car.vin || car.licensePlate ? (
-          <Stack spacing={1} sx={{ mt: { xs: 2, sm: 2.5 }, pt: { xs: 1.5, sm: 2 }, borderTop: 1, borderColor: 'divider' }}>
+          <Stack spacing={1} sx={{ mt: 2.5, pt: 2, borderTop: 1, borderColor: 'divider' }}>
             {car.vin ? <DetailRow label={t('car:vin')} value={car.vin} /> : null}
             {car.licensePlate ? <DetailRow label={t('car:licensePlate')} value={car.licensePlate} /> : null}
           </Stack>
@@ -123,58 +123,128 @@ function PublicHero({ car }: { car: PublicCar }) {
   );
 }
 
+// "When was the oil last changed?" is a buyer's first question, so it is answered up front.
+function LatestWorks({ latest }: { latest: PublicCar['summary']['latest'] }) {
+  const { t, i18n } = useTranslation(['share', 'event', 'vehicle']);
+  if (!latest.length) return null;
+  return (
+    <Card>
+      <CardContent>
+        <Typography variant="h6" component="h2">{t('share:latestTitle')}</Typography>
+        <Stack spacing={1.5} sx={{ mt: 1.5 }}>
+          {latest.map((l) => (
+            <Stack key={l.category} direction="row" spacing={1.5} alignItems="center">
+              <CategoryDot category={l.category} />
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontWeight: 700 }}>{t(`event:category_${l.category}`)}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {eventDay(l.date, i18n.language)}
+                  {l.mileage > 0 ? ` ${t('share:atMileage', { mileage: `${formatNumber(l.mileage, i18n.language)} ${t('vehicle:mileageUnit')}` })}` : ''}
+                </Typography>
+              </Box>
+            </Stack>
+          ))}
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PdfButton({ car }: { car: PublicCar }) {
+  const { t, i18n } = useTranslation(['share', 'event', 'vehicle', 'car']);
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const onClick = async () => {
+    setState('busy');
+    try {
+      await saveSalePdf(car, { t, lang: i18n.language, url: `${window.location.origin}/s/${car.id}`, today: todayISO() });
+      setState('idle');
+    } catch (err) {
+      console.error('pdf failed', err);
+      setState('failed');
+    }
+  };
+  return (
+    <Stack spacing={1}>
+      <Button variant="outlined" startIcon={<PictureAsPdfIcon />} onClick={() => void onClick()} disabled={state === 'busy'}>
+        {t('share:pdf')}
+      </Button>
+      {state === 'failed' ? <Alert severity="error">{t('share:pdfFailed')}</Alert> : null}
+    </Stack>
+  );
+}
+
+function OwnLogCard() {
+  const { t, i18n } = useTranslation(['share']);
+  return (
+    <Card sx={{ bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255,122,69,0.16)' : 'rgba(255,122,69,0.12)') }}>
+      <CardContent sx={{ p: { xs: 2.5, sm: 3 }, '&:last-child': { pb: { xs: 2.5, sm: 3 } } }}>
+        <Typography variant="h5" component="h2">{t('share:ctaTitle')}</Typography>
+        <Typography color="text.secondary" sx={{ mt: 1 }}>{t('share:ctaBody')}</Typography>
+        <Button variant="contained" size="large" href={ownLogUrl(i18n.language)} sx={{ mt: 2, width: { xs: '100%', sm: 'auto' } }}>
+          {t('share:ctaButton')}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PageFrame({ children }: { children: React.ReactNode }) {
+  const { t, i18n } = useTranslation(['share']);
+  return (
+    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
+      <Container maxWidth="sm" sx={{ pt: 'calc(env(safe-area-inset-top) + 12px)', pb: 5 }}>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" component="header" sx={{ mb: 1.5 }}>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Box component="img" src="/icons/icon-192.png" alt="" sx={{ width: 32, height: 32, borderRadius: 2 }} />
+            <Typography sx={{ fontWeight: 900 }}>CarLog</Typography>
+          </Stack>
+          <Button href={ownLogUrl(i18n.language)}>{t('share:ctaShort')}</Button>
+        </Stack>
+        {children}
+      </Container>
+    </Box>
+  );
+}
+
 function PublicEventCard({ event }: { event: PublicEvent }) {
-  const { t, i18n } = useTranslation(['event', 'share']);
-  const theme = useTheme();
+  const { t, i18n } = useTranslation(['event', 'share', 'vehicle']);
   const isKnownCategory = (Object.keys(CATEGORY_META) as string[]).includes(event.category);
   const category: EventCategory = isKnownCategory ? (event.category as EventCategory) : 'other';
-  const { color, Icon } = CATEGORY_META[category];
-  const partsCount = event.works.reduce((n, w) => n + w.parts.length, 0);
 
   return (
     <Card sx={{ borderRadius: 2 }}>
       <CardContent>
-        <Stack direction="row" spacing={1.25} alignItems="center" sx={{ flexWrap: 'wrap' }}>
-          <Box
-            role="img"
-            aria-label={t(`event:category_${category}`)}
-            title={t(`event:category_${category}`)}
-            sx={{
-              width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
-              display: 'grid', placeItems: 'center',
-              color, bgcolor: categoryTint(color, theme.palette.mode),
-            }}
-          >
-            <Icon sx={{ fontSize: 19 }} />
-          </Box>
-          <Typography sx={{ fontWeight: 600 }}>{formatDate(`${event.date}T00:00:00.000Z`, i18n.language)}</Typography>
-          {event.mileage > 0 || event.cost > 0 ? (
-            <Typography color="text.secondary">
+        <Stack direction="row" spacing={1.25} alignItems="center">
+          <CategoryDot category={category} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
+              {event.title || t(`event:category_${category}`)}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
               {[
-                event.mileage > 0 ? formatNumber(event.mileage, i18n.language) : null,
-                event.cost > 0 ? `${formatNumber(event.cost, i18n.language)} ${event.currency}` : null,
+                eventDay(event.date, i18n.language),
+                event.mileage > 0 ? `${formatNumber(event.mileage, i18n.language)} ${t('vehicle:mileageUnit')}` : null,
+                formatCost(event.cost, event.currency, i18n.language),
               ].filter(Boolean).join(' · ')}
             </Typography>
-          ) : null}
+          </Box>
         </Stack>
 
-        {event.title ? <Typography sx={{ fontWeight: 600, mt: 1.5 }}>{event.title}</Typography> : null}
-        {event.notes ? <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{event.notes}</Typography> : null}
+        {event.notes ? <Typography variant="body2" color="text.secondary" sx={{ mt: 1, overflowWrap: 'anywhere' }}>{event.notes}</Typography> : null}
 
         {event.works.length ? (
-          <>
-            <Typography variant="subtitle2" sx={{ mt: 1.5 }}>
-              {t('event:worksSummary', { works: event.works.length, parts: partsCount })}
-            </Typography>
-            <Stack spacing={0.5} sx={{ mt: 0.5 }}>
-              {event.works.map((w, i) => (
-                <Typography key={i} variant="body2">
-                  • {w.description}
-                  {w.parts.length ? ` — ${w.parts.map((p) => `${p.name}×${p.quantity}`).join(', ')}` : ''}
-                </Typography>
-              ))}
-            </Stack>
-          </>
+          <Stack component="ul" spacing={0.75} sx={{ mt: 1.25, mb: 0, pl: 2.5 }}>
+            {event.works.map((w, i) => (
+              <li key={i}>
+                <Typography variant="body2">{w.description}</Typography>
+                {w.parts.length ? (
+                  <Typography variant="caption" color="text.secondary" component="div">
+                    {t('share:partsLine', { parts: w.parts.map(partLabel).join(', ') })}
+                  </Typography>
+                ) : null}
+              </li>
+            ))}
+          </Stack>
         ) : null}
       </CardContent>
     </Card>
@@ -183,32 +253,29 @@ function PublicEventCard({ event }: { event: PublicEvent }) {
 
 function PublicVehicleDetail({ car }: { car: PublicCar }) {
   const { t } = useTranslation(['share', 'event']);
-  const events = [...car.events].sort((a, b) => b.date.localeCompare(a.date));
+  useEffect(() => {
+    const previous = document.title;
+    document.title = `${carTitle(car)}, ${car.year}`;
+    return () => { document.title = previous; };
+  }, [car]);
 
   return (
-    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-      <Container maxWidth="md" sx={{ py: { xs: 3, sm: 4 } }}>
-        <Stack spacing={{ xs: 2.5, sm: 3 }}>
-          <PublicHero car={car} />
+    <Stack spacing={{ xs: 2, sm: 2.5 }}>
+      <PublicHero car={car} />
+      <LatestWorks latest={car.summary.latest} />
+      <PdfButton car={car} />
 
-          {events.length ? (
-            <Stack spacing={1.5}>
-              {events.map((event) => <PublicEventCard key={event.id} event={event} />)}
-            </Stack>
-          ) : (
-            <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
-              {t('event:empty')}
-            </Typography>
-          )}
-
-          <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 2 }}>
-            <Link component={RouterLink} to={GARAGE_PATH} underline="hover">
-              {t('share:sharedVia')}
-            </Link>
-          </Typography>
+      <Typography variant="h5" component="h2" sx={{ pt: 1 }}>{t('share:historyTitle')}</Typography>
+      {car.events.length ? eventsByYear(car.events).map(([year, events]) => (
+        <Stack key={year} spacing={1.5}>
+          <Typography variant="subtitle2" component="h3" color="text.secondary">{year}</Typography>
+          {events.map((event) => <PublicEventCard key={event.id} event={event} />)}
         </Stack>
-      </Container>
-    </Box>
+      )) : <Typography color="text.secondary">{t('event:empty')}</Typography>}
+      <Typography variant="body2" color="text.secondary">{t('share:ownerNote')}</Typography>
+
+      <OwnLogCard />
+    </Stack>
   );
 }
 
@@ -219,29 +286,23 @@ export function PublicVehicle() {
 
   if (isLoading) {
     return (
-      <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-        <Container maxWidth="md" sx={{ py: { xs: 3, sm: 4 } }}>
-          <Stack spacing={{ xs: 2.5, sm: 3 }}>
-            <VehicleHeroSkeleton />
-            {[0, 1, 2].map((i) => <TimelineEntrySkeleton key={i} />)}
-          </Stack>
-        </Container>
-      </Box>
+      <PageFrame>
+        <Stack spacing={2}>
+          <VehicleHeroSkeleton />
+          {[0, 1, 2].map((i) => <TimelineEntrySkeleton key={i} />)}
+        </Stack>
+      </PageFrame>
     );
   }
 
   if (isError || !car) {
     return (
-      <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-        <Container maxWidth="md">
-          <EmptyState
-            title={t('share:notShared')}
-            action={<Button component={RouterLink} to={GARAGE_PATH} variant="contained">{t('share:sharedVia')}</Button>}
-          />
-        </Container>
-      </Box>
+      <PageFrame>
+        <EmptyState title={t('share:notShared')} description={t('share:notSharedHint')} />
+        <OwnLogCard />
+      </PageFrame>
     );
   }
 
-  return <PublicVehicleDetail car={car} />;
+  return <PageFrame><PublicVehicleDetail car={car} /></PageFrame>;
 }

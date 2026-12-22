@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import {
-  Box, Button, FormControlLabel, IconButton, InputAdornment, Stack, Switch, TextField, Typography,
+  Alert, Box, Button, FormControlLabel, IconButton, InputAdornment, Stack, Switch, TextField, Typography,
 } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import IosShareIcon from '@mui/icons-material/IosShare';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useTranslation } from 'react-i18next';
-import type { Car } from '@carlog/contracts';
+import { ShareSettingsSchema, type Car, type SetSharingInput } from '@carlog/contracts';
+import { currentLanguage } from '../i18n/resolve-language';
+import { carTitle } from '../lib/sale-page';
 import { useSetCarSharing } from '../queries';
 import { Modal } from './ui/Modal';
 
@@ -15,19 +18,33 @@ type ShareCarDialogProps = {
   car: Car;
 };
 
-// Owner-facing "Public link" dialog: a Switch flips the car's `shared` flag; once
-// shared, a read-only link appears with Copy + native-share affordances. The link
-// itself is stable (derived from the car id), so there's nothing to fetch here.
+const DETAILS = [
+  { key: 'vin', label: 'share:showVin' },
+  { key: 'licensePlate', label: 'share:showPlate' },
+  { key: 'costs', label: 'share:showCosts' },
+  { key: 'notes', label: 'share:showNotes' },
+] as const;
+
+// Settings-style row: label on the left, switch on the right, tall enough to tap.
+const ROW = { ml: 0, mr: 0, minHeight: 44, justifyContent: 'space-between' } as const;
+
+// Owner-facing "Page for buyers" dialog: one switch opens the car's public page, the others
+// add details that are private by default. The link is stable (derived from the car id).
 export function ShareCarDialog({ open, onClose, car }: ShareCarDialogProps) {
-  const { t } = useTranslation(['share', 'common']);
+  const { t, i18n } = useTranslation(['share', 'common']);
   const setSharing = useSetCarSharing();
   const [copied, setCopied] = useState(false);
 
   const link = `${window.location.origin}/s/${car.id}`;
+  // While a change is being saved, show it as already made.
+  const pending = setSharing.isPending ? setSharing.variables : undefined;
+  const shared = pending?.shared ?? car.shared;
+  const settings = pending?.settings ?? ShareSettingsSchema.parse(car.shareSettings ?? {});
 
-  const onToggle = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSharing.mutate({ carId: car.id, shared: e.target.checked });
-  };
+  const save = (change: Partial<SetSharingInput>) => setSharing.mutate({
+    carId: car.id, shared, ...change,
+    settings: { ...settings, ...change.settings, lang: currentLanguage(i18n.language) },
+  });
 
   const onCopy = async () => {
     try {
@@ -41,7 +58,7 @@ export function ShareCarDialog({ open, onClose, car }: ShareCarDialogProps) {
 
   const onShare = async () => {
     try {
-      if (navigator.share) await navigator.share({ url: link, title: t('share:menu') });
+      if (navigator.share) await navigator.share({ url: link, title: `${carTitle(car)}, ${car.year}` });
       else await onCopy();
     } catch {
       /* user dismissed the share sheet — no-op */
@@ -54,22 +71,46 @@ export function ShareCarDialog({ open, onClose, car }: ShareCarDialogProps) {
       onClose={onClose}
       title={t('share:menu')}
       maxWidth="xs"
-      actions={<Button onClick={onClose}>{t('common:cancel')}</Button>}
+      actions={<Button onClick={onClose}>{t('share:done')}</Button>}
     >
       <Stack spacing={2} sx={{ mt: 1 }}>
         <FormControlLabel
-          control={<Switch checked={car.shared} onChange={onToggle} disabled={setSharing.isPending} />}
+          labelPlacement="start"
+          sx={ROW}
+          control={<Switch checked={shared} onChange={(e) => save({ shared: e.target.checked })} disabled={setSharing.isPending} />}
           label={t('share:toggle')}
         />
         <Typography variant="body2" color="text.secondary">
           {t('share:hint')}
         </Typography>
-        {car.shared ? (
-          <Box>
+        {setSharing.isError ? <Alert severity="error">{t('share:saveFailed')}</Alert> : null}
+        {shared ? (
+          <>
+            <Box>
+              <Typography variant="subtitle2">{t('share:showTitle')}</Typography>
+              <Stack>
+                {DETAILS.map(({ key, label }) => (
+                  <FormControlLabel
+                    key={key}
+                    labelPlacement="start"
+                    sx={ROW}
+                    control={(
+                      <Switch
+                        checked={settings[key]}
+                        onChange={(e) => save({ settings: { ...settings, [key]: e.target.checked } })}
+                        disabled={setSharing.isPending}
+                      />
+                    )}
+                    label={t(label)}
+                  />
+                ))}
+              </Stack>
+            </Box>
             <TextField
               value={link}
               fullWidth
               size="small"
+              helperText={copied ? t('share:copied') : ' '}
               InputProps={{
                 readOnly: true,
                 endAdornment: (
@@ -82,17 +123,15 @@ export function ShareCarDialog({ open, onClose, car }: ShareCarDialogProps) {
               }}
               onFocus={(e) => e.target.select()}
             />
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1.5 }}>
-              <Button variant="outlined" startIcon={<IosShareIcon />} onClick={() => void onShare()}>
+            <Stack spacing={1}>
+              <Button variant="contained" startIcon={<IosShareIcon />} onClick={() => void onShare()}>
                 {t('common:share')}
               </Button>
-              {copied ? (
-                <Typography variant="caption" color="success.main">
-                  {t('share:copied')}
-                </Typography>
-              ) : null}
+              <Button variant="outlined" startIcon={<OpenInNewIcon />} href={link} target="_blank" rel="noopener">
+                {t('share:open')}
+              </Button>
             </Stack>
-          </Box>
+          </>
         ) : null}
       </Stack>
     </Modal>

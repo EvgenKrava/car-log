@@ -23,6 +23,17 @@ export const CreateCarSchema = z.object({
   licensePlate: emptyToUndefined(z.string().max(15)),
 });
 
+// What a shared car page reveals beyond the make, mileage and list of works. Everything is
+// off until the owner turns it on: the page is open to anyone who has the link.
+export const ShareSettingsSchema = z.object({
+  vin: z.boolean().default(false),
+  licensePlate: z.boolean().default(false),
+  costs: z.boolean().default(false),
+  notes: z.boolean().default(false),
+  // The owner's language when they shared: a messenger's link preview has no reader language.
+  lang: z.enum(['en', 'uk', 'ru']).default('uk'),
+});
+
 export const CarSchema = CreateCarSchema.extend({
   id: z.string().uuid(),
   ownerId: z.string().min(1),
@@ -33,8 +44,10 @@ export const CarSchema = CreateCarSchema.extend({
   // "how stale is the mileage" signal notifications key off of.
   mileageUpdatedAt: z.string().datetime(),
   shared: z.boolean().default(false),
+  shareSettings: ShareSettingsSchema.optional(),
 });
 
 export type FuelType = z.infer<typeof FuelTypeSchema>;
+export type ShareSettings = z.infer<typeof ShareSettingsSchema>;
 export type Car = z.infer<typeof CarSchema>;
 export type CreateCarInput = z.infer<typeof CreateCarSchema>;

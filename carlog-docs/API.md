@@ -7,6 +7,12 @@ POST /cars
 PUT /cars/{id}
 DELETE /cars/{id}
 
+## Shared car page (public, no sign-in)
+
+PUT /cars/{id}/sharing        # { shared, settings?: { vin, licensePlate, costs, notes, lang } }; details are off by default
+GET /public/cars/{carId}      # what a buyer sees: car, summary, works; never the owner, nickname, receipts or reminders
+GET /s/{carId}                # via CloudFront: app.html plus link-preview (Open Graph) tags
+
 ## Events
 
 GET /cars/{id}/events
