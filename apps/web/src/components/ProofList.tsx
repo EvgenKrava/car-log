@@ -40,8 +40,8 @@ export function ProofList({ carId, eventId }: { carId: string; eventId: string }
     <Box sx={{ mt: 1 }}>
       <Stack direction="row" alignItems="center" justifyContent="space-between">
         <Typography variant="subtitle2">{t('event:proofs')}</Typography>
-        <Button size="small" startIcon={<AttachFileIcon />} onClick={() => inputRef.current?.click()} disabled={batch.running}>
-          {t('event:addProof')}
+        <Button size="small" startIcon={<AttachFileIcon />} aria-label={t('event:addProof')} onClick={() => inputRef.current?.click()} disabled={batch.running}>
+          {t('common:add')}
         </Button>
         <input ref={inputRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={onPick} />
       </Stack>

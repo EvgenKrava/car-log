@@ -5,23 +5,20 @@ import { Box, Card, CardContent, Skeleton, Stack } from '@mui/material';
 // loaded content replaces it without shifting anything around it. The global
 // prefers-reduced-motion clamp silences the wave animation.
 
-// Mirrors VehicleCard: title + chip row, year/mileage line, nickname line.
+// Mirrors VehicleCard: the orange area, then name and year.
 export function VehicleCardSkeleton() {
   return (
     <Card sx={{ height: '100%' }}>
-      <CardContent>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
-          <Skeleton animation="wave" width="55%" height={28} />
-          <Skeleton animation="wave" variant="rounded" width={64} height={24} />
-        </Stack>
-        <Skeleton animation="wave" width="40%" sx={{ mt: 0.5 }} />
-        <Skeleton animation="wave" width="50%" sx={{ mt: 0.5 }} />
-      </CardContent>
+      <Skeleton animation="wave" variant="rectangular" height={118} />
+      <Box sx={{ px: 2, py: 1.75 }}>
+        <Skeleton animation="wave" width="55%" height={24} />
+        <Skeleton animation="wave" width="40%" />
+      </Box>
     </Card>
   );
 }
 
-// Mirrors an EventCard: accordion summary with icon, date, metadata, title.
+// Mirrors a record on the shared car page: icon, date, metadata, title.
 export function TimelineEntrySkeleton() {
   return (
     <Card
@@ -44,44 +41,21 @@ export function TimelineEntrySkeleton() {
   );
 }
 
-// Mirrors ReminderCard: category chip + title, anchor status, date/km chips, buttons.
-export function ReminderCardSkeleton() {
+// Mirrors a Group of rows: icon tile, two text lines, a value on the right.
+export function GroupSkeleton({ rows }: { rows: number }) {
   return (
-    <Card variant="outlined" sx={{ mb: 1, borderRadius: 2 }}>
-      <CardContent sx={{ '&:last-child': { pb: 2 } }}>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap' }}>
-          <Skeleton animation="wave" variant="rounded" width={96} height={24} />
-          <Skeleton animation="wave" width="40%" />
+    <Card>
+      {Array.from({ length: rows }, (_, i) => (
+        <Stack key={i} direction="row" alignItems="center" spacing={1.5} sx={{ px: 1.75, minHeight: 60 }}>
+          <Skeleton animation="wave" variant="rounded" width={40} height={40} />
+          <Box sx={{ flexGrow: 1 }}>
+            <Skeleton animation="wave" width="60%" />
+            <Skeleton animation="wave" width="35%" height={16} />
+          </Box>
+          <Skeleton animation="wave" width={56} />
         </Stack>
-        <Skeleton animation="wave" width="30%" height={28} sx={{ mt: 0.5 }} />
-        <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: 'wrap' }}>
-          <Skeleton animation="wave" variant="rounded" width={80} height={24} />
-          <Skeleton animation="wave" variant="rounded" width={80} height={24} />
-        </Stack>
-        <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1 }}>
-          <Skeleton animation="wave" variant="rounded" width={100} height={32} />
-        </Stack>
-      </CardContent>
+      ))}
     </Card>
-  );
-}
-
-// Mirrors a ChatPanel session row: icon, two text lines, trailing icons.
-export function ChatSessionRowSkeleton() {
-  return (
-    <Stack
-      direction="row"
-      alignItems="center"
-      spacing={1}
-      sx={{ p: 1, borderRadius: 2, border: 1, borderColor: 'divider', mb: 1 }}
-    >
-      <Skeleton animation="wave" variant="circular" width={20} height={20} />
-      <Box sx={{ flexGrow: 1 }}>
-        <Skeleton animation="wave" width="60%" />
-        <Skeleton animation="wave" width="30%" height={16} />
-      </Box>
-      <Skeleton animation="wave" variant="circular" width={28} height={28} />
-    </Stack>
   );
 }
 

@@ -1,6 +1,6 @@
 import { currentLanguage } from '../i18n/resolve-language';
 import { forwardRef, useImperativeHandle, useState } from 'react';
-import { Box, Button, Collapse, Snackbar, Typography } from '@mui/material';
+import { Box, Button, Collapse, Snackbar, Stack } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { useTranslation } from 'react-i18next';
 import type { Car, CreateEventInput, Reminder } from '@carlog/contracts';
@@ -10,15 +10,18 @@ import { groupReminders, todayISO } from '../lib/reminder-view';
 import { pushSupported, subscribeToPush } from '../lib/push';
 import { isStandalone } from '../lib/install-mode';
 import { tokens } from '../theme/tokens';
-import { ReminderCard } from './ReminderCard';
+import { OverdueReminderCard, ReminderRow } from './ReminderCard';
 import { ReminderFormDialog } from './ReminderFormDialog';
 import { CompleteReminderDialog } from './CompleteReminderDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { EventFormDialog } from './EventFormDialog';
 import { StatusView } from './ui/StatusView';
 import { EmptyState } from './ui/EmptyState';
-import { ReminderCardSkeleton } from './ui/skeletons';
+import { GroupSkeleton } from './ui/skeletons';
+import { Group } from './ui/Group';
 import { Reveal } from './ui/Reveal';
+import { ScreenTitle } from './ui/ScreenTitle';
+import { carName } from '../lib/car-name';
 
 const PUSH_PROMPT_KEY = 'carlog.pushPromptShown';
 
@@ -68,48 +71,47 @@ export const RemindersSection = forwardRef<RemindersSectionHandle, { car: Car }>
   };
 
   const groups = groupReminders(reminders ?? [], car.mileage, todayISO());
-  const sections = [
-    { key: 'overdue', title: t('reminders:groupOverdue'), items: groups.overdue },
-    { key: 'dueSoon', title: t('reminders:groupDueSoon'), items: groups.dueSoon },
-    { key: 'later', title: t('reminders:groupLater'), items: groups.later },
-  ].filter((s) => s.items.length > 0);
-
-  let runningIndex = 0;
+  const handlers = (reminder: Reminder) => ({
+    reminder, car,
+    onEdit: () => { setEditing(reminder); setFormOpen(true); },
+    onDelete: () => setDeleting(reminder),
+    onDone: () => setCompleting(reminder),
+  });
+  const row = (reminder: Reminder) => (
+    <Collapse key={reminder.id} in={!removing.has(reminder.id)} timeout={tokens.motion.duration.base} unmountOnExit>
+      <ReminderRow {...handlers(reminder)} />
+    </Collapse>
+  );
 
   return (
-    <Box sx={{ mt: 4 }}>
-      <Typography variant="h6" sx={{ mb: 1 }}>{t('reminders:sectionTitle')}</Typography>
+    <Stack spacing={2.5}>
+      <ScreenTitle title={t('reminders:sectionTitle')} overline={carName(car)} />
       {isLoading ? (
-        <StatusView state="loading" skeleton={<>{[0, 1, 2].map((i) => <ReminderCardSkeleton key={i} />)}</>} />
+        <StatusView state="loading" skeleton={<GroupSkeleton rows={3} />} />
       ) : isError ? (
         <StatusView state="error" message={t('reminders:loadError')} />
-      ) : !sections.length ? (
+      ) : !reminders?.length ? (
         <EmptyState
           title={t('reminders:emptyTitle')}
           description={t('reminders:emptyBody')}
           action={<Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>{t('reminders:add')}</Button>}
         />
       ) : (
-        <Box>
-          {sections.map((section) => (
-            <Box key={section.key} sx={{ mb: 2 }}>
-              <Typography variant="overline" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-                {section.title}
-              </Typography>
-              {section.items.map((reminder) => (
-                <Collapse key={reminder.id} in={!removing.has(reminder.id)}
-                  timeout={tokens.motion.duration.base} unmountOnExit>
-                  <Reveal index={runningIndex++}>
-                    <ReminderCard reminder={reminder} car={car}
-                      onEdit={() => { setEditing(reminder); setFormOpen(true); }}
-                      onDelete={() => setDeleting(reminder)}
-                      onDone={() => setCompleting(reminder)} />
-                  </Reveal>
-                </Collapse>
-              ))}
-            </Box>
-          ))}
-        </Box>
+        <Reveal>
+          <Stack spacing={2.5}>
+            {groups.overdue.length ? (
+              <Box>
+                {groups.overdue.map((reminder, i) => (
+                  <Collapse key={reminder.id} in={!removing.has(reminder.id)} timeout={tokens.motion.duration.base} unmountOnExit>
+                    <Box sx={{ pt: i ? 1.25 : 0 }}><OverdueReminderCard {...handlers(reminder)} /></Box>
+                  </Collapse>
+                ))}
+              </Box>
+            ) : null}
+            {groups.dueSoon.length ? <Group title={t('reminders:groupDueSoon')}>{groups.dueSoon.map(row)}</Group> : null}
+            {groups.later.length ? <Group title={t('reminders:groupLater')}>{groups.later.map(row)}</Group> : null}
+          </Stack>
+        </Reveal>
       )}
 
       <ReminderFormDialog open={formOpen} onClose={() => setFormOpen(false)} carId={car.id}
@@ -175,6 +177,6 @@ export const RemindersSection = forwardRef<RemindersSectionHandle, { car: Car }>
         onClose={() => setPushEnableFailed(false)}
         message={t('push:pushEnableFailed')}
       />
-    </Box>
+    </Stack>
   );
 });

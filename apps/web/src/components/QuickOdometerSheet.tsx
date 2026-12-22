@@ -33,11 +33,14 @@ export function QuickOdometerSheet({ open, onClose, car }: { open: boolean; onCl
   const [mileage, setMileage] = useState<number | undefined>(car.mileage);
   const [savedOpen, setSavedOpen] = useState(false);
 
+  // Depend on `reset` (stable), not on `update`: the mutation object is new on every render,
+  // which made this effect run in a loop and put the old mileage back over the typed one.
+  const { reset } = update;
   useEffect(() => {
     if (!open) return;
     setMileage(car.mileage);
-    update.reset();
-  }, [open, car.mileage, update]);
+    reset();
+  }, [open, car.mileage, reset]);
 
   const lower = mileage !== undefined && mileage < car.mileage;
 

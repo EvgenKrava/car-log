@@ -32,16 +32,10 @@
   "status_overdue": "Прострочено",
   "status_due_soon": "Незабаром",
   "dueToday": "сьогодні",
-  "dueInDays_one": "через {{count}} день",
-  "dueInDays_few": "через {{count}} дні",
-  "dueInDays_many": "через {{count}} днів",
-  "dueInDays_other": "через {{count}} дня",
   "overdueDays_one": "прострочено на {{count}} день",
   "overdueDays_few": "прострочено на {{count}} дні",
   "overdueDays_many": "прострочено на {{count}} днів",
   "overdueDays_other": "прострочено на {{count}} дня",
-  "dueInKm": "через {{count}} км",
-  "overdueKm": "прострочено на {{count}} км",
   "badgeOverdue": "Прострочені нагадування",
   "badgeDueSoon": "Нагадування незабаром",
   "groupOverdue": "Прострочені",
@@ -49,5 +43,10 @@
   "groupLater": "Пізніше",
   "emptyTitle": "Поки немає нагадувань",
   "emptyBody": "Отримуйте нагадування до настання обслуговування — за датою, пробігом або обома.",
-  "moreActions": "Дії з нагадуванням"
+  "daysLeft_one": "{{count}} день",
+  "daysLeft_few": "{{count}} дні",
+  "daysLeft_many": "{{count}} днів",
+  "daysLeft_other": "{{count}} дня",
+  "overdueBy": "прострочено на {{value}}",
+  "atMileage": "на {{value}}"
 }

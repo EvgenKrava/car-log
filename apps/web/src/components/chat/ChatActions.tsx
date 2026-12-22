@@ -4,6 +4,7 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
+import { modeColors } from '../../theme';
 import type { ChatAction } from '@carlog/contracts';
 
 type Props = {
@@ -24,8 +25,7 @@ export function ChatActions({ actions, onResolve, busy }: Props) {
         if (a.status === 'pending') {
           return (
             <Box key={a.id} sx={{
-              p: 1.25, borderRadius: 2, border: 1, borderColor: 'warning.main',
-              bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255,167,38,0.10)' : 'rgba(255,167,38,0.08)'),
+              p: 1.5, borderRadius: '16px', bgcolor: (theme) => modeColors(theme).fill,
             }}>
               <Stack direction="row" spacing={0.75} alignItems="center" sx={{ color: 'warning.main', mb: 0.5 }}>
                 <HelpOutlineIcon sx={{ fontSize: 16 }} />
@@ -35,7 +35,7 @@ export function ChatActions({ actions, onResolve, busy }: Props) {
               <Stack direction="row" spacing={1}>
                 <Button size="small" variant="contained" color="error" disabled={busy}
                   onClick={() => onResolve(a.id, true)}>{t('chat:actionConfirm')}</Button>
-                <Button size="small" variant="text" disabled={busy}
+                <Button size="small" variant="outlined" disabled={busy}
                   onClick={() => onResolve(a.id, false)}>{t('chat:actionDismiss')}</Button>
               </Stack>
             </Box>

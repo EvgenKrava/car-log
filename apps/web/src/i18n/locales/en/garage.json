@@ -19,5 +19,6 @@
   "notifications": "Notifications",
   "notificationsCount_one": "{{count}} reminder needs attention",
   "notificationsCount_other": "{{count}} reminders need attention",
-  "nothingDue": "Nothing is due. All good."
+  "nothingDue": "Nothing is due. All good.",
+  "title": "Garage"
 }

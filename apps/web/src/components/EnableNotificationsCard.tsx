@@ -1,8 +1,9 @@
 import { currentLanguage } from '../i18n/resolve-language';
 import { useState } from 'react';
-import { Alert, Box, Button, Card, CardContent, Snackbar, Stack, Typography } from '@mui/material';
+import { Alert, Button, Card, CardContent, Snackbar, Stack, Typography } from '@mui/material';
 import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
 import { useTranslation } from 'react-i18next';
+import { SoftBadge } from './ui/SoftBadge';
 import { useAuth } from '../auth';
 import { pushSupported, subscribeToPush } from '../lib/push';
 import { isIOS } from '../lib/install-mode';
@@ -60,15 +61,7 @@ export function EnableNotificationsCard() {
       <Card>
         <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
           <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 1 }}>
-            <Box
-              sx={{
-                width: 32, height: 32, borderRadius: 2, display: 'grid', placeItems: 'center',
-                color: 'primary.main',
-                bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(91,91,214,0.16)' : 'rgba(91,91,214,0.08)'),
-              }}
-            >
-              <NotificationsActiveIcon sx={{ fontSize: 18 }} />
-            </Box>
+            <SoftBadge size={36}><NotificationsActiveIcon sx={{ fontSize: 20 }} /></SoftBadge>
             <Typography variant="h6">{t('push:pushTitle')}</Typography>
           </Stack>
 

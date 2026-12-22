@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Reminder } from '@carlog/contracts';
 import { daysUntil, groupReminders, reminderStatus, sortReminders } from './reminder-view';
+import { reminderProgress } from './reminder-view';
 
 const r = (over: Partial<Reminder>): Reminder => ({
   id: crypto.randomUUID(), carId: crypto.randomUUID(), ownerId: 'u1',
@@ -70,5 +71,29 @@ describe('groupReminders', () => {
 
   it('returns three empty arrays for no reminders', () => {
     expect(groupReminders([], mileage, today)).toEqual({ overdue: [], dueSoon: [], later: [] });
+  });
+});
+
+describe('reminderProgress', () => {
+  it('is unknown for a one-off reminder', () => {
+    expect(reminderProgress({ dueDate: '2027-01-01' }, 1000, '2026-12-22')).toBeNull();
+  });
+
+  it('measures time since the previous due date', () => {
+    expect(reminderProgress({ dueDate: '2027-01-01', repeatMonths: 12 }, 0, '2026-07-02')).toBeCloseTo(0.5, 1);
+  });
+
+  it('takes whichever of time and distance is further along, capped at 1', () => {
+    const r = { dueDate: '2027-01-01', repeatMonths: 12, dueMileage: 100_000, repeatKm: 10_000 };
+    expect(reminderProgress(r, 99_000, '2026-01-02')).toBeCloseTo(0.9);
+    expect(reminderProgress(r, 120_000, '2026-01-02')).toBe(1);
+  });
+
+  it('ignores distance while the odometer is unknown', () => {
+    expect(reminderProgress({ dueMileage: 100_000, repeatKm: 10_000 }, 0, '2026-01-02')).toBeNull();
+  });
+
+  it('clamps month ends', () => {
+    expect(reminderProgress({ dueDate: '2026-03-31', repeatMonths: 1 }, 0, '2026-02-28')).toBe(0);
   });
 });
