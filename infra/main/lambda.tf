@@ -40,6 +40,8 @@ resource "aws_lambda_function" "api" {
       AUTH_ORIGIN           = "https://${nonsensitive(data.aws_ssm_parameter.auth_domain.value)}"
       MCP_CLIENT_IDS        = nonsensitive(data.aws_ssm_parameter.chatgpt_client.value)
       OPENAI_APPS_CHALLENGE = var.openai_apps_challenge
+      # Empty = reminder emails are off and the app does not offer them.
+      REMINDER_EMAIL_FROM = var.reminder_email_from
     }
   }
 
@@ -117,6 +119,17 @@ data "aws_iam_policy_document" "api" {
   statement {
     actions   = ["ssm:GetParameter", "ssm:PutParameter", "ssm:DeleteParameter"]
     resources = ["arn:aws:ssm:${var.region}:${local.account_id}:parameter${local.anthropic_key_param}"]
+  }
+  # Reminder emails, from this one address only. The resource is every identity because the SES
+  # sandbox also checks the recipient's; the domain identity itself is in only-tools-core.
+  statement {
+    actions   = ["ses:SendEmail"]
+    resources = ["arn:aws:ses:${var.region}:${local.account_id}:identity/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "ses:FromAddress"
+      values   = ["reminders@${var.zone_name}"]
+    }
   }
   # Free / Plus limits published by only-tools-core (read-only; may not exist yet).
   statement {

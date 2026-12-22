@@ -26,6 +26,7 @@ import { GARAGE_PATH } from '../lib/paths';
 import { ChangePasswordDialog } from '../components/ChangePasswordDialog';
 import { DeleteAccountDialog } from '../components/DeleteAccountDialog';
 import { EnableNotificationsCard } from '../components/EnableNotificationsCard';
+import { EmailRemindersCard } from '../components/EmailRemindersCard';
 
 // A setting row: label on the left, control on the right; stacks on phones so
 // the toggle groups never overflow at 360px.
@@ -154,6 +155,7 @@ export function Profile() {
           </Card>
 
           <EnableNotificationsCard />
+          <EmailRemindersCard />
 
           {/* Account card renders for everyone: password change only applies to email
               sign-ins, but account deletion is available to federated users too. */}

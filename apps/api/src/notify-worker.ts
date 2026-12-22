@@ -4,6 +4,7 @@ import {
   type ReminderRepository,
 } from '@carlog/domain';
 import { notifyCopy } from './notify-copy';
+import { runReminderEmails, type ReminderEmailDeps } from './reminder-email-worker';
 import type { PushSubscriptionRecord, PushSubscriptionRepository } from './push-subscription-repository';
 
 export type NotifyWorkPayload = { jobType: 'notify' };
@@ -21,6 +22,8 @@ export type NotifyDeps = {
   sender: PushSender;
   remainingMs: () => number;
   today?: () => string;
+  /** Absent while reminder emails are switched off. */
+  email?: Pick<ReminderEmailDeps, 'emailSubs' | 'emailSender' | 'verifiedEmail' | 'webOrigin'>;
 };
 
 // Same detached-invocation time budget shape as the import worker (MIN_BUDGET_MS there),
@@ -94,5 +97,13 @@ export async function runNotifyJob(deps: NotifyDeps, payload: NotifyWorkPayload)
     } catch (err) {
       console.error('notify worker: subscription failed', row.ownerId, err);
     }
+  }
+
+  // After the pushes, so a subscription found dead above no longer holds the letter back.
+  if (deps.email) {
+    await runReminderEmails({
+      ...deps.email, pushSubs: deps.subs, cars: deps.cars, reminders: deps.reminders,
+      outOfTime: () => deps.remainingMs() < MIN_BUDGET_MS,
+    }, today);
   }
 }

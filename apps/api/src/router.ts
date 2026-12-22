@@ -10,6 +10,7 @@ import { handleImportRoute } from './llm-routes';
 import { handleImportJobRoute } from './import-job-routes';
 import { handleImportCarRoute } from './import-car-route';
 import { handlePushRoute } from './push-routes';
+import { handleEmailRoute, type EmailDeps } from './email-routes';
 import { handleScanRoute } from './scan-routes';
 import { handleAdminRoute } from './admin-routes';
 import type { AiSettingsDeps } from './ai-settings-service';
@@ -34,7 +35,7 @@ export type ApiEvent = {
   body: unknown;
 };
 
-export type RouteDeps = {
+export type RouteDeps = EmailDeps & {
   cars: CarRepository; storage: PhotoStorage;
   events: EventRepository; proofs: ProofRepository; reminders: ReminderRepository; llm: LlmProvider;
   sessions: ChatSessionRepository;
@@ -118,6 +119,11 @@ export function route(deps: RouteDeps, event: ApiEvent): Promise<ApiResult> {
 
     if (path === '/push/subscription') {
       const result = await handlePushRoute({ pushSubs: deps.pushSubs }, event, ownerId);
+      if (result) return result;
+    }
+
+    if (path === '/email/subscription') {
+      const result = await handleEmailRoute(deps, event, ownerId);
       if (result) return result;
     }
 

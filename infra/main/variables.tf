@@ -36,6 +36,12 @@ variable "openai_apps_challenge" {
   default     = ""
 }
 
+variable "reminder_email_from" {
+  description = "Sender of reminder emails. Set to \"CarLog <reminders@onlytools.click>\" once AWS grants SES production access; empty keeps the feature off."
+  type        = string
+  default     = ""
+}
+
 variable "api_dist_dir" {
   description = "esbuild output of apps/api (pnpm --filter @carlog/api bundle)"
   type        = string

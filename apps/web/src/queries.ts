@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './auth';
 import type { CreateCarInput, CreateEventInput, CreateReminderInput, CompleteReminderInput, Event, CarExport, SetSharingInput, UpdateAiSettingsInput, TestAiSettingsInput } from '@carlog/contracts';
-import { createCar, deleteCar, getCar, listCars, updateCar, setCarSharing, getPublicCar, getEvents, createEvent, updateEvent, deleteEvent, listProofs, uploadProof, deleteProof, extractEvents, presignImportTxt, createImportJob, getImportJob, latestImportJob, deleteImportJob, uploadToS3, presignScan, extractFromScan, importCar, listChatSessions, createChatSession, getChatSession, renameChatSession, deleteChatSession, postChatMessage, resolveChatAction, uploadChatAttachment, transcribeAudio, getReminders, createReminder, updateReminder, deleteReminder, completeReminder, deleteMe, getAiSettings, updateAiSettings, testAiSettings } from './api-client';
+import { createCar, deleteCar, getCar, listCars, updateCar, setCarSharing, getPublicCar, getEvents, createEvent, updateEvent, deleteEvent, listProofs, uploadProof, deleteProof, extractEvents, presignImportTxt, createImportJob, getImportJob, latestImportJob, deleteImportJob, uploadToS3, presignScan, extractFromScan, importCar, listChatSessions, createChatSession, getChatSession, renameChatSession, deleteChatSession, postChatMessage, resolveChatAction, uploadChatAttachment, transcribeAudio, getReminders, createReminder, updateReminder, deleteReminder, completeReminder, deleteMe, getAiSettings, updateAiSettings, testAiSettings, getEmailSubscription, saveEmailSubscription, deleteEmailSubscription } from './api-client';
+import type { Language } from './i18n/resolve-language';
 import { prepareScanFile } from './lib/prepare-scan';
 
 export function useCars() {
@@ -332,6 +333,22 @@ export function useResolveChatAction(carId: string) {
       invalidateEventsAndCar(qc, carId);
       void qc.invalidateQueries({ queryKey: ['cars', carId, 'reminders'] });
     },
+  });
+}
+
+const emailSubscriptionKey = ['email-subscription'];
+
+export function useEmailSubscription() {
+  const { accessToken } = useAuth(); const token = accessToken ?? '';
+  return useQuery({ queryKey: emailSubscriptionKey, queryFn: () => getEmailSubscription(token), enabled: Boolean(token) });
+}
+
+/** Turns reminder emails on in the given language, or off with null. */
+export function useSetEmailSubscription() {
+  const { accessToken } = useAuth(); const token = accessToken ?? ''; const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (lang: Language | null) => (lang ? saveEmailSubscription(token, lang) : deleteEmailSubscription(token)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: emailSubscriptionKey }),
   });
 }
 

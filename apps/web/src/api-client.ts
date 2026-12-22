@@ -44,6 +44,8 @@ import {
   type ScanDocContentType,
   type CarExport,
   type PushSubscription,
+  EmailSubscriptionStatusSchema,
+  type EmailSubscriptionStatus,
   ImportPresignResponseSchema,
   ScanPresignResponseSchema,
   type PresignedUpload,
@@ -252,6 +254,13 @@ export const savePushSubscription = (token: string, sub: PushSubscriptionInput, 
 
 export const deletePushSubscription = (token: string, endpoint: string): Promise<void> =>
   request(token, '/push/subscription', z.undefined(), { method: 'DELETE', body: JSON.stringify({ endpoint }) });
+
+export const getEmailSubscription = (token: string): Promise<EmailSubscriptionStatus> =>
+  request(token, '/email/subscription', EmailSubscriptionStatusSchema);
+export const saveEmailSubscription = (token: string, lang: AppLanguage): Promise<void> =>
+  request(token, '/email/subscription', z.undefined(), { method: 'POST', body: JSON.stringify({ lang }) });
+export const deleteEmailSubscription = (token: string): Promise<void> =>
+  request(token, '/email/subscription', z.undefined(), { method: 'DELETE' });
 
 // Self-service account deletion — the server purges everything, then the Cognito user.
 export const deleteMe = (token: string): Promise<void> =>

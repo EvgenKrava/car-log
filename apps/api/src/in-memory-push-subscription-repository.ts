@@ -16,6 +16,10 @@ export class InMemoryPushSubscriptionRepository implements PushSubscriptionRepos
     return [...this.rows.values()].map((r) => structuredClone(r));
   }
 
+  async hasAny(ownerId: string): Promise<boolean> {
+    return [...this.rows.values()].some((r) => r.ownerId === ownerId);
+  }
+
   async delete(ownerId: string, endpointHash: string): Promise<void> {
     this.rows.delete(this.key(ownerId, endpointHash));
   }

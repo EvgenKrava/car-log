@@ -59,6 +59,7 @@ locals {
     "/admin/ai-settings"                                   = ["GET", "PUT"]
     "/admin/ai-settings/test"                              = ["POST"]
     "/push/subscription"                                   = ["POST", "DELETE"]
+    "/email/subscription"                                  = ["GET", "POST", "DELETE"]
     "/me"                                                  = ["GET", "DELETE"]
   }
   route_keys = toset(flatten([for path, methods in local.routes : [for m in methods : "${m} ${path}"]]))
