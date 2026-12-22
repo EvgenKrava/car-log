@@ -1,3 +1,4 @@
+import { chooseLanguage } from '../i18n';
 import { currentLanguage, type Language } from '../i18n/resolve-language';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -83,7 +84,7 @@ export function Profile() {
   const initial = (email?.[0] ?? '?').toUpperCase();
 
   const setLang = (code: Language) => {
-    void i18n.changeLanguage(code);
+    void chooseLanguage(code);
     document.documentElement.lang = code;
   };
 

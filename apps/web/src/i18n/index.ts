@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
+import type { Language } from './resolve-language';
 import enCommon from './locales/en/common.json';
 import ukCommon from './locales/uk/common.json';
 import enGarage from './locales/en/garage.json';
@@ -41,8 +42,10 @@ import ruPush from './locales/ru/push.json';
 
 export const LANG_STORAGE_KEY = 'carlog.lang';
 
+const detector = new LanguageDetector();
+
 void i18n
-  .use(LanguageDetector)
+  .use(detector)
   .use(initReactI18next)
   .init({
     fallbackLng: 'en',
@@ -59,7 +62,9 @@ void i18n
       cookieDomain: location.hostname.endsWith('onlytools.click') ? 'onlytools.click' : undefined,
       cookieMinutes: 60 * 24 * 365,
       lookupLocalStorage: LANG_STORAGE_KEY,
-      caches: ['cookie', 'localStorage'],
+      // Nothing is saved on detection: only a language picked in the profile is remembered (chooseLanguage),
+      // so the app follows the browser until then.
+      caches: [],
     },
     resources: {
       en: { common: enCommon, garage: enGarage, vehicle: enVehicle, car: enCar, auth: enAuth, event: enEvent, import: enImport, reminders: enReminders, admin: enAdmin, share: enShare, chat: enChat, push: enPush },
@@ -67,5 +72,11 @@ void i18n
       ru: { common: ruCommon, garage: ruGarage, vehicle: ruVehicle, car: ruCar, auth: ruAuth, event: ruEvent, import: ruImport, reminders: ruReminders, admin: ruAdmin, share: ruShare, chat: ruChat, push: ruPush },
     },
   });
+
+/** Switches the language and remembers it for every Only Tools app. */
+export async function chooseLanguage(code: Language): Promise<void> {
+  detector.cacheUserLanguage(code, ['cookie', 'localStorage']);
+  await i18n.changeLanguage(code);
+}
 
 export default i18n;
