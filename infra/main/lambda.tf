@@ -34,6 +34,8 @@ resource "aws_lambda_function" "api" {
       VAPID_SUBJECT       = "mailto:admin@carlog.app"
       ANTHROPIC_KEY_PARAM = local.anthropic_key_param
       PLAN_LIMITS_PARAM   = local.plan_limits_param
+      WEB_BUCKET          = aws_s3_bucket.web.bucket
+      WEB_ORIGIN          = local.web_origin
     }
   }
 
@@ -75,6 +77,11 @@ data "aws_iam_policy_document" "api" {
   statement {
     actions   = ["s3:ListBucket"]
     resources = [aws_s3_bucket.photos.arn]
+  }
+  # The shared car page is app.html with link-preview tags added.
+  statement {
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.web.arn}/app.html"]
   }
   # The import worker runs as a detached async invocation of this same function.
   statement {

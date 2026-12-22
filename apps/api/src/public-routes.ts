@@ -1,3 +1,4 @@
+import type { Car, Event } from '@carlog/contracts';
 import type { CarRepository, EventRepository } from '@carlog/domain';
 import { ok, type ApiResult } from './errors';
 import type { ApiEvent } from './router';
@@ -14,11 +15,17 @@ export async function handlePublicRoute(deps: PublicDeps, event: ApiEvent): Prom
   const carId = pathParams.carId;
   if (method !== 'GET' || !carId) return ok(404, { error: 'Not found' });
 
-  const ownerId = await deps.cars.findSharedOwnerId(carId);
-  if (!ownerId) return ok(404, { error: 'Not found' });
-  const car = await deps.cars.getById(ownerId, carId);
-  if (!car || !car.shared) return ok(404, { error: 'Not found' });
+  const shared = await loadSharedCar(deps, carId);
+  return shared ? ok(200, toPublicCar(shared.car, shared.events)) : ok(404, { error: 'Not found' });
+}
 
-  const events = await deps.events.listByCar(ownerId, carId);
-  return ok(200, toPublicCar(car, events));
+/** The car and its history while the owner shares it, else null. */
+export async function loadSharedCar(
+  deps: PublicDeps, carId: string,
+): Promise<{ car: Car; events: Event[] } | null> {
+  const ownerId = await deps.cars.findSharedOwnerId(carId);
+  if (!ownerId) return null;
+  const car = await deps.cars.getById(ownerId, carId);
+  if (!car?.shared) return null;
+  return { car, events: await deps.events.listByCar(ownerId, carId) };
 }

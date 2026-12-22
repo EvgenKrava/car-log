@@ -43,7 +43,7 @@ const metrics: MetricsPort = {
   errorTotals: vi.fn(async () => ({ count4xx: 0, count5xx: 0, p95LatencyMs: 0 })),
   estimatedCost: vi.fn(async () => ({ currency: 'USD', amount: 0, series: [] })),
 };
-let deps: { cars: InMemoryCarRepository; storage: PhotoStorage; events: InMemoryEventRepository; proofs: InMemoryProofRepository; reminders: InMemoryReminderRepository; llm: InMemoryLlmProvider; sessions: InMemoryChatSessionRepository; transcriber: InMemoryTranscribeProvider; importJobs: InMemoryImportJobRepository; enqueueImport: ReturnType<typeof vi.fn>; loadScanBase64: (key: string) => Promise<string | null>; newId: () => string; adminUsers: CognitoUserAdmin; metrics: MetricsPort; apiId: string; pushSubs: InMemoryPushSubscriptionRepository; quota: InMemoryUsageQuota; userData: InMemoryUserDataRepository; aiSettings: AiSettingsDeps; claimLegacy: (sub: string, username: string) => Promise<number>; planLimits?: () => Promise<PlanLimits> };
+let deps: { cars: InMemoryCarRepository; storage: PhotoStorage; events: InMemoryEventRepository; proofs: InMemoryProofRepository; reminders: InMemoryReminderRepository; llm: InMemoryLlmProvider; sessions: InMemoryChatSessionRepository; transcriber: InMemoryTranscribeProvider; importJobs: InMemoryImportJobRepository; enqueueImport: ReturnType<typeof vi.fn>; loadScanBase64: (key: string) => Promise<string | null>; loadAppShell: () => Promise<string | null>; webOrigin: string; newId: () => string; adminUsers: CognitoUserAdmin; metrics: MetricsPort; apiId: string; pushSubs: InMemoryPushSubscriptionRepository; quota: InMemoryUsageQuota; userData: InMemoryUserDataRepository; aiSettings: AiSettingsDeps; claimLegacy: (sub: string, username: string) => Promise<number>; planLimits?: () => Promise<PlanLimits> };
 beforeEach(() => {
   cars = new InMemoryCarRepository();
   enqueueSpy = vi.fn().mockResolvedValue(undefined);
@@ -58,6 +58,7 @@ beforeEach(() => {
     importJobs: new InMemoryImportJobRepository(),
     enqueueImport: enqueueSpy,
     loadScanBase64: async () => 'BASE64DATA',
+    loadAppShell: async () => '<html><head><title>CarLog</title></head></html>', webOrigin: 'https://carlog.example',
     newId: () => crypto.randomUUID(),
     adminUsers,
     metrics,
@@ -169,6 +170,24 @@ describe('route', () => {
       const body = JSON.parse(res.body);
       expect(body.id).toBe(carId);
       expect(body.ownerId).toBeUndefined();
+    });
+
+    it('keeps the share settings when the car is edited or re-shared without them', async () => {
+      const carId = await makeCar('u1');
+      const settings = { vin: true, licensePlate: false, costs: true, notes: false, lang: 'ru' };
+      const put = (path: string, body: unknown) => route(deps, { ...base, method: 'PUT', path, ownerId: 'u1', pathParams: { id: carId }, body });
+      await put(`/cars/${carId}/sharing`, { shared: true, settings });
+      await put(`/cars/${carId}`, { ...validBody, mileage: 99999 });
+      const res = await put(`/cars/${carId}/sharing`, { shared: true });
+      expect(JSON.parse(res.body)).toMatchObject({ mileage: 99999, shareSettings: settings });
+    });
+
+    it('GET /s/{carId} serves the page without a token', async () => {
+      const carId = await makeCar('u1');
+      await route(deps, { ...base, method: 'PUT', path: `/cars/${carId}/sharing`, ownerId: 'u1', pathParams: { id: carId }, body: { shared: true } });
+      const res = await route(deps, { ...base, method: 'GET', path: `/s/${carId}`, ownerId: null, pathParams: { carId } });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toContain('og:title');
     });
 
     it('GET /public/cars/{carId} 404s once unshared', async () => {

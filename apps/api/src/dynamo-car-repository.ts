@@ -1,7 +1,7 @@
 import {
   DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, DeleteCommand,
 } from '@aws-sdk/lib-dynamodb';
-import type { Car, CreateCarInput } from '@carlog/contracts';
+import type { Car, CreateCarInput, ShareSettings } from '@carlog/contracts';
 import { CarNotFoundError, type CarRepository } from '@carlog/domain';
 
 const pk = (ownerId: string) => `USER#${ownerId}`;
@@ -62,6 +62,7 @@ export class DynamoCarRepository implements CarRepository {
       updatedAt: new Date().toISOString(),
       mileageUpdatedAt: mileageUpdatedAt ?? existing.mileageUpdatedAt,
       shared: existing.shared,
+      shareSettings: existing.shareSettings,
     };
     await this.client.send(new PutCommand({ TableName: this.tableName, Item: toRow(updated) }));
     return updated;
@@ -73,10 +74,10 @@ export class DynamoCarRepository implements CarRepository {
     await this.client.send(new DeleteCommand({ TableName: this.tableName, Key: { PK: pk(ownerId), SK: sk(id) } }));
   }
 
-  async setShared(ownerId: string, id: string, shared: boolean): Promise<Car> {
+  async setShared(ownerId: string, id: string, shared: boolean, settings?: ShareSettings): Promise<Car> {
     const car = await this.getById(ownerId, id);
     if (!car) throw new CarNotFoundError(id);
-    const updated: Car = { ...car, shared };
+    const updated: Car = { ...car, shared, shareSettings: settings ?? car.shareSettings };
     await this.client.send(new PutCommand({ TableName: this.tableName, Item: toRow(updated) }));
     if (shared) {
       await this.client.send(new PutCommand({

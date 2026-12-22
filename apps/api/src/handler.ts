@@ -103,6 +103,17 @@ const loadScanBase64 = async (key: string): Promise<string | null> => {
   }
 };
 
+// Read on every request, not cached: a deploy replaces the hashed asset names inside it.
+const loadAppShell = async (): Promise<string | null> => {
+  try {
+    const res = await s3.send(new GetObjectCommand({ Bucket: process.env.WEB_BUCKET ?? '', Key: 'app.html' }));
+    return (await res.Body?.transformToString('utf-8')) ?? null;
+  } catch (err) {
+    console.error('app shell read failed', err);
+    return null;
+  }
+};
+
 const deps: RouteDeps = {
   cars,
   storage: new S3PhotoStorage(photosBucket, s3),
@@ -115,6 +126,8 @@ const deps: RouteDeps = {
   importJobs,
   enqueueImport,
   loadScanBase64,
+  loadAppShell,
+  webOrigin: process.env.WEB_ORIGIN ?? '',
   newId: () => crypto.randomUUID(),
   adminUsers,
   metrics,

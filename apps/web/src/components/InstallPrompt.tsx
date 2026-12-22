@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useMatch } from 'react-router-dom';
 import { Box, Button, Paper, Stack, Typography } from '@mui/material';
 import { resolveInstallMode, isIOS, isStandalone, type InstallMode } from '../lib/install-mode';
 
@@ -50,8 +51,10 @@ function usePwaInstall() {
 
 export function InstallPrompt() {
   const { mode, promptInstall, dismiss } = usePwaInstall();
+  // A buyer reading a shared car page has no use for the installed app.
+  const onSharedPage = useMatch('/s/:carId') !== null;
 
-  if (mode === 'none') return null;
+  if (mode === 'none' || onSharedPage) return null;
 
   return (
     <Paper
