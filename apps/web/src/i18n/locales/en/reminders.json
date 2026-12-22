@@ -44,5 +44,11 @@
   "daysLeft_one": "{{count}} day",
   "daysLeft_other": "{{count}} days",
   "overdueBy": "{{value}} overdue",
-  "atMileage": "at {{value}}"
+  "atMileage": "at {{value}}",
+  "presetsTitle": "Quick add",
+  "preset_oil": "Oil change",
+  "preset_insurance": "Insurance",
+  "preset_tires": "Seasonal tyre swap",
+  "preset_inspection": "Scheduled service",
+  "preset_brakeFluid": "Brake fluid change"
 }
