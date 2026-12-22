@@ -86,35 +86,3 @@ export function VehicleHeroSkeleton() {
     </Box>
   );
 }
-
-// Admin dashboard stat tiles.
-export function DashboardTilesSkeleton() {
-  return (
-    <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap', rowGap: 1.5 }}>
-      {[0, 1, 2, 3].map((i) => (
-        <Skeleton key={i} animation="wave" variant="rounded" width={160} height={88} />
-      ))}
-    </Stack>
-  );
-}
-
-// Admin user management card.
-export function UserRowSkeleton() {
-  return (
-    <Card>
-      <CardContent>
-        <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
-          <Box>
-            <Skeleton animation="wave" width={120} />
-            <Stack direction="row" spacing={1} sx={{ mt: 0.5, flexWrap: 'wrap' }}>
-              <Skeleton animation="wave" variant="rounded" width={64} height={24} />
-              <Skeleton animation="wave" variant="rounded" width={48} height={24} />
-            </Stack>
-            <Skeleton animation="wave" width={100} height={16} sx={{ mt: 0.5 }} />
-          </Box>
-          <Skeleton animation="wave" variant="circular" width={28} height={28} />
-        </Stack>
-      </CardContent>
-    </Card>
-  );
-}

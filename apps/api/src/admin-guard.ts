@@ -1,5 +1,5 @@
 // Roles in the shared Only Tools pool. `carlog-user` opens the app; `carlog-admin` adds the
-// admin pages. Both are granted from the Only Tools admin (onlytools.click/admin).
+// AI settings page. Both are granted from the Only Tools admin (onlytools.click/admin).
 export const ADMIN_GROUP = 'carlog-admin';
 export const ACCESS_GROUP = 'carlog-user';
 

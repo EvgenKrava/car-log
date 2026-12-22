@@ -23,17 +23,12 @@ import {
   type Reminder,
   type CreateReminderInput,
   type CompleteReminderInput,
-  AdminUserSchema,
   AiSettingsSchema,
   AiTestResultSchema,
   type AiSettings,
   type AiTestResult,
   type UpdateAiSettingsInput,
   type TestAiSettingsInput,
-  ListUsersResponseSchema,
-  type ListUsersResponse,
-  MetricsResponseSchema,
-  type MetricsResponse,
   PublicCarSchema,
   type PublicCar,
   type SetSharingInput,
@@ -258,25 +253,9 @@ export const savePushSubscription = (token: string, sub: PushSubscriptionInput, 
 export const deletePushSubscription = (token: string, endpoint: string): Promise<void> =>
   request(token, '/push/subscription', z.undefined(), { method: 'DELETE', body: JSON.stringify({ endpoint }) });
 
-export const listUsers = (token: string, nextToken?: string): Promise<ListUsersResponse> => {
-  const qs = nextToken ? `?nextToken=${encodeURIComponent(nextToken)}` : '';
-  return request(token, `/admin/users${qs}`, ListUsersResponseSchema);
-};
-export const getMetrics = (token: string): Promise<MetricsResponse> =>
-  request(token, '/admin/metrics', MetricsResponseSchema);
-export const setUserAdmin = (token: string, username: string, makeAdmin: boolean): Promise<void> =>
-  request(token, `/admin/users/${encodeURIComponent(username)}/admin`, AdminUserSchema, { method: makeAdmin ? 'PUT' : 'DELETE' })
-    .then(() => undefined);
-export const setUserEnabled = (token: string, username: string, enabled: boolean): Promise<void> =>
-  request(token, `/admin/users/${encodeURIComponent(username)}/enabled`, AdminUserSchema, { method: 'PUT', body: JSON.stringify({ enabled }) })
-    .then(() => undefined);
 // Self-service account deletion — the server purges everything, then the Cognito user.
 export const deleteMe = (token: string): Promise<void> =>
   request(token, '/me', CarSchema, { method: 'DELETE' }).then(() => undefined);
-
-export const deleteUser = (token: string, username: string): Promise<void> =>
-  request(token, `/admin/users/${encodeURIComponent(username)}`, AdminUserSchema, { method: 'DELETE' })
-    .then(() => undefined);
 
 // App-wide AI provider/model (admin only). The Claude API key is write-only: responses
 // carry its last four characters, never the key.

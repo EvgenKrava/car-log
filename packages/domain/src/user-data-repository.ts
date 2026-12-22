@@ -4,7 +4,7 @@ export interface UserDataRepository {
   deleteAllForOwner(ownerId: string): Promise<number>;
 }
 
-// The identity-provider side of account deletion. CognitoUserAdmin satisfies it.
+// The identity-provider side of account deletion. CognitoIdentity (apps/api) satisfies it.
 export interface IdentityDeleter {
   deleteUser(username: string): Promise<void>;
 }

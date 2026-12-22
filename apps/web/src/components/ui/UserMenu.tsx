@@ -6,8 +6,6 @@ import {
 } from '@mui/material';
 import PersonIcon from '@mui/icons-material/Person';
 import LogoutIcon from '@mui/icons-material/Logout';
-import GroupIcon from '@mui/icons-material/Group';
-import DashboardIcon from '@mui/icons-material/Dashboard';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { useAuth } from '../../auth';
 
@@ -49,28 +47,6 @@ export function UserMenu() {
           <ListItemIcon><PersonIcon fontSize="small" /></ListItemIcon>
           <ListItemText>{t('common:profile')}</ListItemText>
         </MenuItem>
-        {isAdmin ? (
-          <MenuItem
-            onClick={() => {
-              close();
-              navigate('/admin');
-            }}
-          >
-            <ListItemIcon><DashboardIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{t('admin:dashboard')}</ListItemText>
-          </MenuItem>
-        ) : null}
-        {isAdmin ? (
-          <MenuItem
-            onClick={() => {
-              close();
-              navigate('/admin/users');
-            }}
-          >
-            <ListItemIcon><GroupIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{t('common:userManagement')}</ListItemText>
-          </MenuItem>
-        ) : null}
         {isAdmin ? (
           <MenuItem
             onClick={() => {
