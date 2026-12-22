@@ -48,5 +48,11 @@
   "daysLeft_many": "{{count}} днів",
   "daysLeft_other": "{{count}} дня",
   "overdueBy": "прострочено на {{value}}",
-  "atMileage": "на {{value}}"
+  "atMileage": "на {{value}}",
+  "presetsTitle": "Швидко додати",
+  "preset_oil": "Заміна оливи",
+  "preset_insurance": "Страховка",
+  "preset_tires": "Сезонна заміна шин",
+  "preset_inspection": "Планове ТО",
+  "preset_brakeFluid": "Заміна гальмівної рідини"
 }

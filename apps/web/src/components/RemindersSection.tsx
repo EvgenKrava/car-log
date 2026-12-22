@@ -1,12 +1,14 @@
 import { currentLanguage } from '../i18n/resolve-language';
 import { forwardRef, useImperativeHandle, useState } from 'react';
-import { Box, Button, Collapse, Snackbar, Stack } from '@mui/material';
+import { Box, Button, Chip, Collapse, Snackbar, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { useTranslation } from 'react-i18next';
-import type { Car, CreateEventInput, Reminder } from '@carlog/contracts';
+import type { Car, CreateEventInput, CreateReminderInput, Reminder } from '@carlog/contracts';
 import { useAuth } from '../auth';
 import { useDeleteReminder, useReminders } from '../queries';
 import { groupReminders, todayISO } from '../lib/reminder-view';
+import { availablePresets, buildReminderPreset, type ReminderPresetKey } from '../lib/reminder-presets';
+import { SUPPORTED } from '../i18n/resolve-language';
 import { pushSupported, subscribeToPush } from '../lib/push';
 import { isStandalone } from '../lib/install-mode';
 import { tokens } from '../theme/tokens';
@@ -34,7 +36,14 @@ export const RemindersSection = forwardRef<RemindersSectionHandle, { car: Car }>
   const del = useDeleteReminder(car.id);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Reminder | undefined>();
-  const openCreate = () => { setEditing(undefined); setFormOpen(true); };
+  // Values of the ready-made reminder the form was opened with (undefined = blank form).
+  const [preset, setPreset] = useState<CreateReminderInput | undefined>();
+  const openCreate = () => { setEditing(undefined); setPreset(undefined); setFormOpen(true); };
+  const openPreset = (key: ReminderPresetKey) => {
+    setEditing(undefined);
+    setPreset(buildReminderPreset(key, t(`reminders:preset_${key}`), car.mileage, todayISO()));
+    setFormOpen(true);
+  };
   useImperativeHandle(ref, () => ({ openAdd: openCreate }), []);
   const [deleting, setDeleting] = useState<Reminder | undefined>();
   const [completing, setCompleting] = useState<Reminder | undefined>();
@@ -71,6 +80,20 @@ export const RemindersSection = forwardRef<RemindersSectionHandle, { car: Car }>
   };
 
   const groups = groupReminders(reminders ?? [], car.mileage, todayISO());
+  // A preset saved in another language still counts as taken, so it is matched by every translation.
+  const presets = availablePresets(reminders ?? [], (key) =>
+    SUPPORTED.map((lng) => i18n.getFixedT(lng, 'reminders')(`preset_${key}`)));
+  const presetChips = presets.length ? (
+    <Box>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{t('reminders:presetsTitle')}</Typography>
+      <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1}>
+        {presets.map((key) => (
+          <Chip key={key} icon={<AddIcon />} label={t(`reminders:preset_${key}`)} variant="outlined"
+            onClick={() => openPreset(key)} />
+        ))}
+      </Stack>
+    </Box>
+  ) : null;
   const handlers = (reminder: Reminder) => ({
     reminder, car,
     onEdit: () => { setEditing(reminder); setFormOpen(true); },
@@ -113,9 +136,10 @@ export const RemindersSection = forwardRef<RemindersSectionHandle, { car: Car }>
           </Stack>
         </Reveal>
       )}
+      {isLoading || isError ? null : presetChips}
 
       <ReminderFormDialog open={formOpen} onClose={() => setFormOpen(false)} carId={car.id}
-        mode={editing ? 'edit' : 'create'} reminder={editing} />
+        mode={editing ? 'edit' : 'create'} reminder={editing} initial={preset} />
 
       {deleting ? (
         <ConfirmDialog open title={t('reminders:deleteTitle')} message={t('reminders:deleteConfirm')}
