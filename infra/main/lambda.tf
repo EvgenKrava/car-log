@@ -34,6 +34,12 @@ resource "aws_lambda_function" "api" {
       VAPID_SUBJECT       = "mailto:admin@carlog.app"
       ANTHROPIC_KEY_PARAM = local.anthropic_key_param
       PLAN_LIMITS_PARAM   = local.plan_limits_param
+      # ChatGPT plugin (apps/api/src/mcp)
+      WEB_ORIGIN            = local.web_origin
+      TOKEN_ISSUER          = nonsensitive(data.aws_ssm_parameter.issuer.value)
+      AUTH_ORIGIN           = "https://${nonsensitive(data.aws_ssm_parameter.auth_domain.value)}"
+      MCP_CLIENT_IDS        = nonsensitive(data.aws_ssm_parameter.chatgpt_client.value)
+      OPENAI_APPS_CHALLENGE = var.openai_apps_challenge
     }
   }
 

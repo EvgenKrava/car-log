@@ -5,5 +5,6 @@ output "distribution_id" { value = aws_cloudfront_distribution.web.id }
 output "photos_bucket" { value = aws_s3_bucket.photos.bucket }
 output "table_name" { value = aws_dynamodb_table.main.name }
 output "client_id" { value = nonsensitive(data.aws_ssm_parameter.client.value) }
+output "chatgpt_client_id" { value = nonsensitive(data.aws_ssm_parameter.chatgpt_client.value) }
 output "issuer" { value = nonsensitive(data.aws_ssm_parameter.issuer.value) }
 output "vapid_public_key" { value = nonsensitive(data.aws_ssm_parameter.vapid_public.value) }

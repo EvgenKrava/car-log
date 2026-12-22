@@ -10,3 +10,4 @@ cdk.out/
 .astro/
 .DS_Store
 .claude/demo-gen/
+chatgpt-plugin/dist/

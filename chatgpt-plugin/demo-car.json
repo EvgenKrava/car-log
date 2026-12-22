@@ -1,0 +1,33 @@
+{
+  "format": "carlog-car",
+  "version": 1,
+  "exportedAt": "2026-12-22T00:00:00.000Z",
+  "attachments": "not-included",
+  "car": { "make": "Volkswagen", "model": "Golf", "year": 2016, "mileage": 126400, "fuelType": "petrol", "engineVolume": 1.4, "nickname": "Golf" },
+  "events": [
+    {
+      "date": "2025-09-20", "mileage": 114200, "cost": 2900, "currency": "UAH", "category": "oil_change", "title": "Oil and filter",
+      "works": [{ "description": "Oil change", "parts": [{ "name": "Engine oil 5W-30", "brand": "Castrol", "quantity": 4 }, { "name": "Oil filter", "brand": "Mann", "quantity": 1 }] }]
+    },
+    {
+      "date": "2026-02-11", "mileage": 118900, "cost": 7400, "currency": "UAH", "category": "brakes", "title": "Front brakes",
+      "works": [{ "description": "Front discs and pads replaced", "parts": [{ "name": "Brake disc", "brand": "ATE", "quantity": 2 }, { "name": "Brake pads, front set", "brand": "ATE", "quantity": 1 }] }]
+    },
+    {
+      "date": "2026-04-05", "mileage": 120600, "cost": 9600, "currency": "UAH", "category": "tires", "title": "Summer tires",
+      "works": [{ "description": "Tires fitted and balanced", "parts": [{ "name": "Summer tire 205/55 R16", "brand": "Michelin", "quantity": 4 }] }]
+    },
+    {
+      "date": "2026-06-18", "mileage": 122100, "cost": 800, "currency": "UAH", "category": "inspection", "title": "Suspension check",
+      "works": [{ "description": "Suspension inspected, no faults found", "parts": [] }]
+    },
+    {
+      "date": "2026-09-14", "mileage": 124300, "cost": 3150, "currency": "UAH", "category": "oil_change", "title": "Oil and filter",
+      "works": [{ "description": "Oil change", "parts": [{ "name": "Engine oil 5W-30", "brand": "Castrol", "quantity": 4 }, { "name": "Oil filter", "brand": "Mann", "quantity": 1 }] }]
+    }
+  ],
+  "reminders": [
+    { "title": "Engine oil and filter", "category": "oil_change", "dueDate": "2027-09-14", "dueMileage": 134300, "repeatMonths": 12, "repeatKm": 10000 },
+    { "title": "Timing belt", "category": "repair", "dueMileage": 180000 }
+  ]
+}

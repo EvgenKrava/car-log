@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "carlog": {
+      "type": "streamable-http",
+      "url": "https://carlog.onlytools.click/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://auth.onlytools.click/oauth2/authorize",
+            "tokenUrl": "https://auth.onlytools.click/oauth2/token",
+            "client": { "mode": "provided", "clientId": "__CLIENT_ID__", "tokenEndpointAuthMethod": "none" }
+          }
+        }
+      }
+    }
+  }
+}

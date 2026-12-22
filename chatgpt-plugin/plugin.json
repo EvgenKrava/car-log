@@ -1,0 +1,85 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "carlog",
+  "version": "1.0.0",
+  "description": "Your car's service book in ChatGPT: history, spending and maintenance reminders from your CarLog garage.",
+  "author": { "name": "Only Tools", "url": "https://onlytools.click" },
+  "homepage": "https://carlog.onlytools.click",
+  "keywords": ["car", "maintenance", "service history", "service book", "reminders", "expenses", "garage", "vehicle"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "CarLog",
+        "shortDescription": "Your car's service book",
+        "longDescription": "CarLog keeps the service history of every car you own. Connect your garage and ask when the oil was last changed, which parts were fitted, how much the car cost you this year or what maintenance is due. Tell ChatGPT about a visit to the garage and it saves the record with works, parts, cost and mileage, or sets a reminder by date or distance. You sign in with your Only Tools account, the same one you use in the CarLog app, and everything you save appears there too.",
+        "developerName": "Only Tools",
+        "category": "Productivity",
+        "capabilities": [
+          "Search service history",
+          "Total spending by category",
+          "Add and correct service records",
+          "Create and complete maintenance reminders",
+          "Add cars and update mileage"
+        ],
+        "websiteURL": "https://onlytools.click",
+        "supportURL": "https://onlytools.click/contacts",
+        "privacyPolicyURL": "https://onlytools.click/privacy",
+        "termsOfServiceURL": "https://onlytools.click/terms",
+        "defaultPrompt": [
+          "When did I last change the oil in my car?",
+          "How much have I spent on my car this year?",
+          "What maintenance is due soon?"
+        ],
+        "brandColor": "#F0612A",
+        "brandColorDark": "#FF8A5C",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Find the last oil change in the history.",
+              "prompt": "When did I last change the oil in my Golf, and at what mileage?",
+              "tools_triggered": "list_cars, get_service_history",
+              "expected_behavior": "Answers 14 September 2026 at 124,300 km, with Mann oil filter and Castrol 5W-30 oil."
+            },
+            {
+              "description": "Total spending within dates.",
+              "prompt": "How much did I spend on the Golf in 2026, by category?",
+              "tools_triggered": "list_cars, get_spending",
+              "expected_behavior": "Reports 20,950 UAH in total: oil change 3,150, brakes 7,400, tires 9,600, inspection 800."
+            },
+            {
+              "description": "List maintenance that is due.",
+              "prompt": "What maintenance reminders do I have for the Golf?",
+              "tools_triggered": "list_cars, list_reminders",
+              "expected_behavior": "Lists the oil and filter reminder due at 134,300 km or 14 September 2027, and the timing belt reminder due at 180,000 km."
+            },
+            {
+              "description": "Save a service record.",
+              "prompt": "Today I replaced the cabin filter on the Golf at 127,000 km. It cost 450 UAH. Save it.",
+              "tools_triggered": "list_cars, add_service_record",
+              "expected_behavior": "Saves one record with today's date, 127,000 km and 450 UAH, and confirms it. The car's mileage becomes 127,000 km."
+            },
+            {
+              "description": "Create a reminder that repeats.",
+              "prompt": "Remind me to replace the Golf's brake fluid on 1 June 2027, and every 24 months after that.",
+              "tools_triggered": "list_cars, add_reminder",
+              "expected_behavior": "Creates a brake fluid reminder due 1 June 2027 that repeats every 24 months, and confirms it."
+            }
+          ],
+          "negative": [
+            { "description": "General car advice that needs no personal data.", "prompt": "What is the difference between 5W-30 and 5W-40 oil?" },
+            { "description": "Buying or valuing a car, which CarLog does not do.", "prompt": "Find me a used Toyota Corolla for sale under $15,000." },
+            { "description": "A reminder that has nothing to do with a car.", "prompt": "Remind me to call my dentist tomorrow." }
+          ]
+        },
+        "commerce": false
+      },
+      "publication": {
+        "release_notes": "First release: service history, spending, maintenance reminders and cars from CarLog."
+      }
+    }
+  }
+}

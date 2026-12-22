@@ -17,6 +17,8 @@ data "aws_ssm_parameter" "pool_id" { name = "/onlytools/auth/user-pool-id" }
 data "aws_ssm_parameter" "pool_arn" { name = "/onlytools/auth/user-pool-arn" }
 data "aws_ssm_parameter" "issuer" { name = "/onlytools/auth/issuer" }
 data "aws_ssm_parameter" "client" { name = "/onlytools/auth/clients/carlog" }
+data "aws_ssm_parameter" "chatgpt_client" { name = "/onlytools/auth/clients/carlog-chatgpt" }
+data "aws_ssm_parameter" "auth_domain" { name = "/onlytools/auth/domain" }
 
 data "aws_ssm_parameter" "vapid_public" { name = "/carlog/vapid-public-key" }
 data "aws_ssm_parameter" "vapid_private" {

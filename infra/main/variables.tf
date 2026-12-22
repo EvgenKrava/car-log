@@ -30,6 +30,12 @@ variable "dev_origin" {
   default = "http://localhost:5173"
 }
 
+variable "openai_apps_challenge" {
+  description = "Domain verification token from the OpenAI plugin submission page. Public by design; empty until submission."
+  type        = string
+  default     = ""
+}
+
 variable "api_dist_dir" {
   description = "esbuild output of apps/api (pnpm --filter @carlog/api bundle)"
   type        = string

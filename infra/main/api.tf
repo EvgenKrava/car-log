@@ -85,6 +85,15 @@ resource "aws_apigatewayv2_route" "public_car" {
   target    = "integrations/${aws_apigatewayv2_integration.api.id}"
 }
 
+# ChatGPT plugin: the discovery documents are public, and /mcp checks its own token
+# (apps/api/src/mcp/token-verifier.ts) because the authorizer's 401 cannot start a sign-in.
+resource "aws_apigatewayv2_route" "mcp" {
+  for_each  = toset(["ANY /mcp", "GET /.well-known/{proxy+}"])
+  api_id    = aws_apigatewayv2_api.main.id
+  route_key = each.key
+  target    = "integrations/${aws_apigatewayv2_integration.api.id}"
+}
+
 resource "aws_apigatewayv2_stage" "default" {
   api_id      = aws_apigatewayv2_api.main.id
   name        = "$default"
