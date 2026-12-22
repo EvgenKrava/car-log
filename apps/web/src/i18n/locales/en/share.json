@@ -1,7 +1,7 @@
 {
   "menu": "Page for buyers",
   "toggle": "Show this car by link",
-  "hint": "Send the link to a buyer or add it to your listing. Anyone with the link sees the mileage and the list of works, without signing in. Receipts, reminders and your contacts are never shown.",
+  "hint": "Send the link to a buyer. Anyone with the link sees the mileage and the list of works, without signing in. Receipts, reminders and your contacts are never shown.",
   "showTitle": "Also show",
   "showVin": "VIN",
   "showPlate": "Licence plate",
@@ -30,5 +30,14 @@
   "partsLine": "Parts: {{parts}}",
   "copy": "Copy",
   "copied": "Copied",
-  "done": "Done"
+  "done": "Done",
+  "listingTitle": "Text for your listing",
+  "listingHint": "Paste it into the description on auto.ria or OLX. It shows only what is switched on above.",
+  "listingLink": "Include the link",
+  "listingCopy": "Copy text",
+  "listingRecords_one": "I keep a service history: {{count}} record, {{period}}.",
+  "listingRecords_other": "I keep a service history: {{count}} records, {{period}}.",
+  "listingAsk": "Message me and I'll send the full service history.",
+  "listingFull": "Full service history: {{link}}",
+  "listingLinkHint": "auto.ria doesn't allow links in listings and may remove yours. There, send the link in a message instead."
 }

@@ -9,7 +9,9 @@ import { NumberField } from './ui/NumberField';
 import { WorksSummary } from './ui/WorksSummary';
 import { Modal } from './ui/Modal';
 import { EVENT_CATEGORIES, IMPORT_INLINE_MAX, IMPORT_FILE_MAX, type CandidateEvent, type ImportJob } from '@carlog/contracts';
-import { useCreateImportJob, useImportJob, useLatestImportJob, useDeleteImportJob, useCreateEvent } from '../queries';
+import { DuplicateDraftHint, DuplicateDraftsAlert } from './DuplicateDrafts';
+import { findSimilarRecord } from '../lib/duplicates';
+import { useEvents, useCreateImportJob, useImportJob, useLatestImportJob, useDeleteImportJob, useCreateEvent } from '../queries';
 import { useQuotaMessage } from '../lib/use-quota-message';
 
 type Phase = 'input' | 'progress' | 'review';
@@ -27,6 +29,7 @@ export function ImportEventsDialog({ carId, open, onClose }: { carId: string; op
   const [drafts, setDrafts] = useState<CandidateEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [committing, setCommitting] = useState(false);
+  const [onlyDuplicates, setOnlyDuplicates] = useState(false);
   const [showResumeBanner, setShowResumeBanner] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const hasSeededReview = useRef(false);
@@ -35,6 +38,9 @@ export function ImportEventsDialog({ carId, open, onClose }: { carId: string; op
 
   const job = useImportJob(carId, jobId ?? undefined);
   const latestJob = useLatestImportJob(carId, open && !jobId);
+  const { data: history } = useEvents(carId);
+  // Quiet while adding: a draft just saved would flag its neighbours from the same visit.
+  const similar = drafts.map((d) => (committing ? undefined : findSimilarRecord(d, history ?? [])));
 
   const reset = () => {
     setPhase('input');
@@ -44,6 +50,7 @@ export function ImportEventsDialog({ carId, open, onClose }: { carId: string; op
     setDrafts([]);
     setError(null);
     setCommitting(false);
+    setOnlyDuplicates(false);
     setShowResumeBanner(false);
     hasSeededReview.current = false;
     processedLatestJobId.current = null;
@@ -178,6 +185,15 @@ export function ImportEventsDialog({ carId, open, onClose }: { carId: string; op
   const patch = (i: number, p: Partial<CandidateEvent>) =>
     setDrafts((prev) => prev.map((d, idx) => (idx === i ? { ...d, ...p } : d)));
   const remove = (i: number) => setDrafts((prev) => prev.filter((_, idx) => idx !== i));
+
+  const removeDuplicates = () => {
+    const rest = drafts.filter((_, i) => !similar[i]);
+    setDrafts(rest);
+    if (rest.length > 0) return;
+    setOnlyDuplicates(true);
+    // Nothing left to add: dismiss the job so reopening does not offer the same records again.
+    if (jobId) deleteJob.mutate(jobId);
+  };
 
   const onCommit = async () => {
     setCommitting(true);
@@ -318,16 +334,18 @@ export function ImportEventsDialog({ carId, open, onClose }: { carId: string; op
         ) : phase === 'progress' ? (
           job.data ? renderProgress(job.data) : <Typography color="text.secondary" sx={{ mt: 1 }}>{t('import:preparing')}</Typography>
         ) : drafts.length === 0 ? (
-          <Typography color="text.secondary" sx={{ mt: 1 }}>{t('import:empty')}</Typography>
+          <Typography color="text.secondary" sx={{ mt: 1 }}>{t(onlyDuplicates ? 'import:dupAll' : 'import:empty')}</Typography>
         ) : (
           <Stack spacing={2} sx={{ mt: 1 }}>
             <Typography variant="subtitle2">{t('import:reviewTitle', { count: drafts.length })}</Typography>
+            <DuplicateDraftsAlert count={similar.filter(Boolean).length} onRemove={removeDuplicates} />
             {drafts.map((d, i) => (
               <Box key={i} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
                 <Stack direction="row" justifyContent="flex-end">
                   <IconButton size="small" aria-label={t('import:remove')} onClick={() => remove(i)}><DeleteIcon fontSize="small" /></IconButton>
                 </Stack>
                 <Stack spacing={1.5}>
+                  {similar[i] ? <DuplicateDraftHint record={similar[i]} /> : null}
                   <TextField label={t('event:category')} select size="small" value={d.category}
                     onChange={(e) => patch(i, { category: e.target.value as CandidateEvent['category'] })} fullWidth>
                     {EVENT_CATEGORIES.map((c) => <MenuItem key={c} value={c}>{t(`event:category_${c}`)}</MenuItem>)}
