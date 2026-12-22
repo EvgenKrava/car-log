@@ -35,6 +35,9 @@ import { route, type ApiEvent, type RouteDeps } from './router';
 import { MalformedBodyError, withErrorHandling } from './errors';
 import { parseGroups } from './admin-guard';
 import { LegacyClaim } from './legacy-claim';
+import type { McpConfig } from './mcp/config';
+import { handleMcp, isMcpPath, type McpDeps } from './mcp/http';
+import { createTokenVerifier } from './mcp/token-verifier';
 
 const tableName = process.env.TABLE_NAME ?? '';
 const photosBucket = process.env.PHOTOS_BUCKET ?? '';
@@ -140,6 +143,22 @@ const deps: RouteDeps = {
   planLimits: ssmPlanLimits(new SSMClient({}), process.env.PLAN_LIMITS_PARAM ?? '/onlytools/plans/limits'),
 };
 
+// The ChatGPT plugin (MCP server) runs in this same function and calls the same router.
+const mcpConfig: McpConfig = {
+  origin: process.env.WEB_ORIGIN ?? '',
+  tokenIssuer: process.env.TOKEN_ISSUER ?? '',
+  authOrigin: process.env.AUTH_ORIGIN ?? '',
+  clientIds: (process.env.MCP_CLIENT_IDS ?? '').split(',').filter(Boolean),
+  openAiChallenge: process.env.OPENAI_APPS_CHALLENGE ?? '',
+};
+let mcpDeps: McpDeps | undefined;
+const getMcpDeps = (): McpDeps => (mcpDeps ??= {
+  cfg: mcpConfig,
+  verify: createTokenVerifier(mcpConfig),
+  call: (e) => route(deps, e),
+  today: () => new Date().toISOString().slice(0, 10),
+});
+
 // JSON.parse used to run outside withErrorHandling, so a bad body crashed the invocation
 // (API Gateway answered with a generic 500). Defer the failure into the guarded call.
 const parseBody = (raw: string | undefined): unknown => {
@@ -176,9 +195,15 @@ export async function handler(
     return;
   }
 
+  const { method, path } = event.requestContext.http;
+  if (isMcpPath(path)) {
+    const body = event.isBase64Encoded && event.body ? Buffer.from(event.body, 'base64').toString('utf-8') : event.body;
+    return handleMcp(getMcpDeps(), { method, path, headers: event.headers, body });
+  }
+
   const apiEvent: ApiEvent = {
-    method: event.requestContext.http.method,
-    path: event.requestContext.http.path,
+    method,
+    path,
     ownerId: event.requestContext.authorizer?.jwt?.claims?.sub as string | undefined ?? null,
     username: event.requestContext.authorizer?.jwt?.claims?.username as string | undefined ?? null,
     groups: parseGroups(event.requestContext.authorizer?.jwt?.claims?.['cognito:groups']),

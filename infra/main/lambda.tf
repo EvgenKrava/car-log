@@ -36,6 +36,11 @@ resource "aws_lambda_function" "api" {
       PLAN_LIMITS_PARAM   = local.plan_limits_param
       WEB_BUCKET          = aws_s3_bucket.web.bucket
       WEB_ORIGIN          = local.web_origin
+      # ChatGPT plugin (apps/api/src/mcp)
+      TOKEN_ISSUER          = nonsensitive(data.aws_ssm_parameter.issuer.value)
+      AUTH_ORIGIN           = "https://${nonsensitive(data.aws_ssm_parameter.auth_domain.value)}"
+      MCP_CLIENT_IDS        = nonsensitive(data.aws_ssm_parameter.chatgpt_client.value)
+      OPENAI_APPS_CHALLENGE = var.openai_apps_challenge
     }
   }
 

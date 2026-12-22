@@ -103,6 +103,21 @@ resource "aws_cloudfront_distribution" "web" {
     }
   }
 
+  # The ChatGPT plugin lives on the app's own domain: /mcp and its discovery documents.
+  dynamic "ordered_cache_behavior" {
+    for_each = ["/mcp", "/.well-known/*"]
+    content {
+      path_pattern             = ordered_cache_behavior.value
+      allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods           = ["GET", "HEAD"]
+      target_origin_id         = "api"
+      viewer_protocol_policy   = "https-only"
+      compress                 = true
+      cache_policy_id          = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # AWS managed: CachingDisabled
+      origin_request_policy_id = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # AWS managed: AllViewerExceptHostHeader
+    }
+  }
+
   # Shared car pages: messengers read the preview tags from the HTML, so the API renders them.
   # Not cached, so turning sharing off works at once.
   ordered_cache_behavior {
