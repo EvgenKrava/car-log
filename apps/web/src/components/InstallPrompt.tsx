@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useMatch } from 'react-router-dom';
 import { Box, Button, Paper, Stack, Typography } from '@mui/material';
 import { resolveInstallMode, isIOS, isStandalone, type InstallMode } from '../lib/install-mode';
@@ -51,6 +52,7 @@ function usePwaInstall() {
 
 export function InstallPrompt() {
   const { mode, promptInstall, dismiss } = usePwaInstall();
+  const { t } = useTranslation(['common']);
   // A buyer reading a shared car page has no use for the installed app.
   const onSharedPage = useMatch('/s/:carId') !== null;
 
@@ -61,25 +63,25 @@ export function InstallPrompt() {
       elevation={8}
       sx={{
         position: 'fixed', left: 16, right: 16,
-        bottom: { xs: 'calc(env(safe-area-inset-bottom) + 96px)', sm: 'calc(env(safe-area-inset-bottom) + 16px)' },
-        zIndex: (t) => t.zIndex.snackbar,
+        bottom: { xs: 'calc(env(safe-area-inset-bottom) + 108px)', md: 'calc(env(safe-area-inset-bottom) + 16px)' },
+        zIndex: (theme) => theme.zIndex.snackbar,
         p: 2, borderRadius: 3, maxWidth: 560, mx: 'auto',
       }}
     >
       <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between">
         <Box sx={{ flex: 1 }}>
-          <Typography variant="subtitle1">Install CarLog for quick access</Typography>
+          <Typography variant="subtitle1">{t('common:installTitle')}</Typography>
           {mode === 'ios' ? (
             <Typography variant="body2" color="text.secondary">
-              Tap the Share icon, then &ldquo;Add to Home Screen&rdquo;.
+              {t('common:installIos')}
             </Typography>
           ) : null}
         </Box>
         <Stack direction="row" spacing={1}>
           {mode === 'android' ? (
-            <Button variant="contained" onClick={() => void promptInstall()}>Install</Button>
+            <Button variant="contained" onClick={() => void promptInstall()}>{t('common:install')}</Button>
           ) : null}
-          <Button onClick={dismiss}>{mode === 'ios' ? 'Got it' : 'Not now'}</Button>
+          <Button onClick={dismiss}>{t(mode === 'ios' ? 'common:gotIt' : 'common:notNow')}</Button>
         </Stack>
       </Stack>
     </Paper>

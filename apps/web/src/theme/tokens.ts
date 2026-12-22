@@ -5,41 +5,52 @@
 export const tokens = {
   color: {
     accent: '#FF7A45',
-    accentHover: '#E8642F',
+    accentHover: '#F0692F',
+    // Text and icons on the orange. White is only 2.7:1 there, the dark plum is 6:1.
+    onAccent: '#2A1420',
+    onAccentMuted: '#4A2018',
     light: {
       bg: '#FFF8F1',                      // --ot-bg: warm paper
       surface: '#FFFFFF',                 // --ot-surface
-      border: '#EFE4D8',                  // --ot-line
-      fill: '#FDF3E8',                    // --ot-surface-2 (search fields, segmented tracks)
+      border: '#F1E7DB',                  // --ot-line
+      fill: '#F8ECDF',                    // --ot-surface-2 (search fields, segmented tracks)
       textPrimary: '#2A2140',             // --ot-ink: plum ink
-      textSecondary: '#71698A',           // --ot-mut
-      textTertiary: 'rgba(113, 105, 138, 0.55)',
+      textSecondary: '#6B6384',           // --ot-mut
+      textTertiary: 'rgba(107, 99, 132, 0.6)',
       glass: 'rgba(255, 253, 250, 0.92)', // --ot-bar
+      bar: '#FFFDFA',                     // tab bar and sidebar
       tint: '#FF7A45',                    // --ot-car
-      success: '#1A9A68',
-      error: '#D93A4A',
-      warning: '#C77700',
+      accentText: '#C2480F',              // the orange dark enough to read as text on paper
+      soft: '#FFE6DA',                    // selected tab, quiet bars, icon tiles
+      success: '#147A52',
+      error: '#C42B3C',
+      warning: '#A35F00',
+      progress: '#F0A020',                // "nearly there" bars
     },
     dark: {
       bg: '#17141F',
-      surface: '#221D2E',
-      border: '#342D44',
-      fill: '#1D1927',
+      surface: '#241F31',
+      border: '#362F46',
+      fill: '#2D2740',
       textPrimary: '#F3EEFA',
-      textSecondary: '#A59CBA',
-      textTertiary: 'rgba(165, 156, 186, 0.55)',
+      textSecondary: '#ABA2C0',
+      textTertiary: 'rgba(171, 162, 192, 0.6)',
       glass: 'rgba(29, 25, 39, 0.92)',
+      bar: '#1D1927',
       tint: '#FF8A5C',
+      accentText: '#FF8A5C',
+      soft: '#43291F',
       success: '#2FD08F',
-      error: '#FF6B7A',
+      error: '#FF7A88',
       warning: '#FFB547',
+      progress: '#F0A020',
     },
     success: '#1A9A68',
     error: '#D93A4A',
     warning: '#C77700',
   },
-  // sm: inputs/menus · md: dialogs · lg: cards (inset grouped cells) · sheet: phone bottom sheets
-  radius: { sm: 14, md: 24, lg: 20, sheet: 24 },
+  // sm: inputs/menus · md: dialogs · lg: cards and grouped lists (inset grouped cells) · sheet: phone bottom sheets
+  radius: { sm: 14, md: 24, lg: 22, sheet: 24 },
   shadow: {
     sm: '0 4px 14px -10px rgba(42, 33, 64, 0.3)',
     md: '0 8px 24px -16px rgba(42, 33, 64, 0.35)',

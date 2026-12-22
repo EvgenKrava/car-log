@@ -73,3 +73,29 @@ export function groupReminders(reminders: Reminder[], carMileage: number, today:
   }
   return groups;
 }
+
+const addMonthsISO = (dateISO: string, months: number): string => {
+  const d = new Date(`${dateISO}T00:00:00.000Z`);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, lastDay));
+  return d.toISOString().slice(0, 10);
+};
+
+// How much of the interval is used up, 0..1, by whichever of time and distance is further
+// along. Only a repeating reminder has a known start, so a one-off returns null.
+export function reminderProgress(
+  reminder: Pick<Reminder, 'dueDate' | 'dueMileage' | 'repeatMonths' | 'repeatKm'>, carMileage: number, today: string,
+): number | null {
+  const parts: number[] = [];
+  if (reminder.dueDate !== undefined && reminder.repeatMonths !== undefined) {
+    const total = daysUntil(addMonthsISO(reminder.dueDate, -reminder.repeatMonths), reminder.dueDate);
+    parts.push(1 - daysUntil(today, reminder.dueDate) / total);
+  }
+  if (reminder.dueMileage !== undefined && reminder.repeatKm !== undefined && carMileage > 0) {
+    parts.push(1 - (reminder.dueMileage - carMileage) / reminder.repeatKm);
+  }
+  return parts.length ? Math.min(1, Math.max(0, ...parts)) : null;
+}

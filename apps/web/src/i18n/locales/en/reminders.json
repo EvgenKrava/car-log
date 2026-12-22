@@ -32,12 +32,8 @@
   "status_overdue": "Overdue",
   "status_due_soon": "Due soon",
   "dueToday": "due today",
-  "dueInDays_one": "in {{count}} day",
-  "dueInDays_other": "in {{count}} days",
   "overdueDays_one": "{{count}} day overdue",
   "overdueDays_other": "{{count}} days overdue",
-  "dueInKm": "in {{count}} km",
-  "overdueKm": "{{count}} km overdue",
   "badgeOverdue": "Overdue reminders",
   "badgeDueSoon": "Reminders due soon",
   "groupOverdue": "Overdue",
@@ -45,5 +41,8 @@
   "groupLater": "Later",
   "emptyTitle": "No reminders yet",
   "emptyBody": "Get a nudge before service is due — by date, mileage, or both.",
-  "moreActions": "Reminder actions"
+  "daysLeft_one": "{{count}} day",
+  "daysLeft_other": "{{count}} days",
+  "overdueBy": "{{value}} overdue",
+  "atMileage": "at {{value}}"
 }

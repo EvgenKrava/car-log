@@ -1,21 +1,22 @@
 import { createTheme, type Theme } from '@mui/material/styles';
 import { tokens } from './theme/tokens';
 
-// Phone-first breakpoint for the type ramp: iOS text sizes (17pt body) on
-// phones, one step tighter on wider screens where the same copy sits in
-// denser layouts.
+// The palette of the current mode, for the tokens MUI has no slot for (soft, accentText…).
+export const modeColors = (theme: Theme) => (theme.palette.mode === 'dark' ? tokens.color.dark : tokens.color.light);
+
+// Phones get larger form fields, see MuiInputBase.
 const PHONE = '@media (max-width:599.95px)';
 
 export const buildTheme = (mode: 'light' | 'dark'): Theme => {
   const c = mode === 'dark' ? tokens.color.dark : tokens.color.light;
   // Selected segment of a segmented control (ToggleButtonGroup): white on light,
   // the iOS "selected segment" grey on dark — a white cell would glare on black.
-  const segmentSelected = mode === 'dark' ? '#636366' : '#FFFFFF';
+  const segmentSelected = mode === 'dark' ? '#4A4260' : '#FFFFFF';
   const glassBlur = 'saturate(180%) blur(20px)';
   return createTheme({
     palette: {
       mode,
-      primary: { main: c.tint, dark: tokens.color.accentHover, contrastText: '#FFFFFF' },
+      primary: { main: c.tint, dark: tokens.color.accentHover, contrastText: tokens.color.onAccent },
       success: { main: c.success },
       error: { main: c.error },
       warning: { main: c.warning },
@@ -27,12 +28,12 @@ export const buildTheme = (mode: 'light' | 'dark'): Theme => {
     typography: {
       fontFamily: tokens.font.family,
       // iOS text styles: Large Title / Title 2 / Headline / Body / Subheadline / Footnote.
-      h4: { fontSize: '1.75rem', lineHeight: 1.12, fontWeight: 900, letterSpacing: '-0.02em' },
+      h4: { fontSize: '2rem', lineHeight: 1.12, fontWeight: 900, letterSpacing: '-0.02em' },
       h5: { fontSize: '1.375rem', lineHeight: 1.2, fontWeight: 900, letterSpacing: '-0.015em' },
       h6: { fontSize: '1.0625rem', lineHeight: 1.25, fontWeight: 800 },
       subtitle1: { fontSize: '1.0625rem', lineHeight: 1.25, fontWeight: 800 },
       subtitle2: { fontSize: '0.9375rem', lineHeight: 20 / 15, fontWeight: 800 },
-      body1: { fontSize: '1rem', lineHeight: 22 / 16, letterSpacing: '-0.01em', [PHONE]: { fontSize: '1.0625rem', lineHeight: 22 / 17 } },
+      body1: { fontSize: '1rem', lineHeight: 22 / 16, letterSpacing: '-0.01em' },
       body2: { fontSize: '0.9375rem', lineHeight: 20 / 15, letterSpacing: '-0.01em' },
       caption: { fontSize: '0.8125rem', lineHeight: 18 / 13 },
       overline: { fontSize: '0.8125rem', lineHeight: 18 / 13, letterSpacing: '-0.01em', fontWeight: 400 },
@@ -57,6 +58,8 @@ export const buildTheme = (mode: 'light' | 'dark'): Theme => {
           }
         `,
       },
+      // Browsers give <button> its own font; every custom button here should use Nunito.
+      MuiButtonBase: { styleOverrides: { root: { fontFamily: tokens.font.family } } },
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
@@ -66,8 +69,12 @@ export const buildTheme = (mode: 'light' | 'dark'): Theme => {
           sizeMedium: { minHeight: 44, paddingLeft: 20, paddingRight: 20 },
           sizeLarge: { minHeight: 50, paddingLeft: 24, paddingRight: 24, fontSize: '1.0625rem' },
           outlined: { borderColor: c.border },
+          // The brand orange is too light for text on paper, so label-only buttons use the darker one.
+          textPrimary: { color: c.accentText },
+          outlinedPrimary: { color: c.accentText },
         },
       },
+      MuiLink: { styleOverrides: { root: { color: c.accentText } } },
       MuiFab: {
         defaultProps: { color: 'primary' },
         styleOverrides: { root: { boxShadow: tokens.shadow.md } },
@@ -160,7 +167,7 @@ export const buildTheme = (mode: 'light' | 'dark'): Theme => {
         },
       },
       MuiDialogTitle: {
-        styleOverrides: { root: { fontSize: '1.0625rem', fontWeight: 600, lineHeight: 22 / 17 } },
+        styleOverrides: { root: { fontSize: '1.125rem', fontWeight: 900, lineHeight: 24 / 18 } },
       },
       MuiTextField: { defaultProps: { size: 'small' } },
       // iOS Safari zooms the page when a focused field's text is below 16px. Every
@@ -224,12 +231,12 @@ export const buildTheme = (mode: 'light' | 'dark'): Theme => {
       // Segmented control: a filled track with the selected segment lifted as a white pill.
       MuiToggleButtonGroup: {
         styleOverrides: {
-          root: { backgroundColor: c.fill, borderRadius: 9, padding: 2, gap: 2 },
+          root: { backgroundColor: c.fill, borderRadius: 14, padding: 3, gap: 2 },
           grouped: {
             border: 0,
-            borderRadius: 7,
-            '&:not(:first-of-type)': { borderRadius: 7, marginLeft: 0, borderLeft: 0 },
-            '&:not(:last-of-type)': { borderRadius: 7 },
+            borderRadius: 11,
+            '&:not(:first-of-type)': { borderRadius: 11, marginLeft: 0, borderLeft: 0 },
+            '&:not(:last-of-type)': { borderRadius: 11 },
           },
         },
       },
@@ -238,15 +245,15 @@ export const buildTheme = (mode: 'light' | 'dark'): Theme => {
           root: {
             textTransform: 'none',
             border: 0,
-            fontWeight: 500,
+            fontWeight: 700,
             color: c.textPrimary,
-            minHeight: 30,
+            minHeight: 36,
             paddingTop: 3,
             paddingBottom: 3,
             '&.Mui-selected': {
               backgroundColor: segmentSelected,
               color: c.textPrimary,
-              fontWeight: 600,
+              fontWeight: 800,
               boxShadow: '0 3px 8px rgba(0,0,0,0.12), 0 3px 1px rgba(0,0,0,0.04)',
               '&:hover': { backgroundColor: segmentSelected },
             },

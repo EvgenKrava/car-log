@@ -10,6 +10,7 @@ import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutl
 import { PageHeader } from '../components/ui/PageHeader';
 import { ChatBubbleSkeleton } from '../components/ui/skeletons';
 import { Reveal } from '../components/ui/Reveal';
+import { SoftBadge } from '../components/ui/SoftBadge';
 import { ChatBubble } from '../components/chat/ChatBubble';
 import { VoiceComposerButton } from '../components/chat/VoiceComposerButton';
 import { RecordingBar } from '../components/chat/RecordingBar';
@@ -299,10 +300,7 @@ export function ChatConversation() {
             </Stack>
           ) : messages.length === 0 && !pending ? (
             <Stack spacing={2} alignItems="center" sx={{ textAlign: 'center', py: 4, px: 2, color: 'text.secondary' }}>
-              <Box sx={{ width: 52, height: 52, borderRadius: '50%', display: 'grid', placeItems: 'center', color: 'primary.main',
-                bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(91,91,214,0.16)' : 'rgba(91,91,214,0.08)') }}>
-                <SmartToyOutlinedIcon />
-              </Box>
+              <SoftBadge><SmartToyOutlinedIcon sx={{ fontSize: 32 }} /></SoftBadge>
               <Typography variant="body2">{t('chat:empty')}</Typography>
               <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', justifyContent: 'center', rowGap: 1 }}>
                 {suggestions.map((s) => <Chip key={s} label={s} variant="outlined" onClick={() => setInput(s)} sx={{ cursor: 'pointer' }} />)}
@@ -377,7 +375,13 @@ export function ChatConversation() {
           </Stack>
         ) : null}
 
-        <Box component="form" onSubmit={(e) => { e.preventDefault(); void send(); }} sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-end' }}>
+        <Box component="form" onSubmit={(e) => { e.preventDefault(); void send(); }} sx={{
+          display: 'flex', gap: 0.5, alignItems: 'flex-end', mt: 1, p: 0.5, borderRadius: '27px', bgcolor: 'background.paper',
+          '& .MuiIconButton-root': { width: 46, height: 46, flexShrink: 0 },
+          '& .MuiOutlinedInput-root': { minHeight: 46, px: 0.5 },
+          '& .MuiOutlinedInput-notchedOutline': { border: 0 },
+          '&:focus-within': { boxShadow: (theme) => `0 0 0 2px ${theme.palette.primary.main}` },
+        }}>
           <input ref={fileInputRef} type="file" accept={ACCEPT} multiple hidden
             onChange={(e) => { onPickFiles(e.target.files); e.target.value = ''; }} />
           {recorder.state !== 'idle' || transcribe.isPending ? (

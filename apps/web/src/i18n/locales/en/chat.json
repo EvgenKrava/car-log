@@ -34,5 +34,6 @@
   "voiceSlideCancel": "Slide to cancel",
   "voiceTranscribing": "Transcribing…",
   "voiceRetry": "Didn't catch that — retry",
-  "voiceTooLong": "Recording is capped at 60 seconds"
+  "voiceTooLong": "Recording is capped at 60 seconds",
+  "sessionActions": "Chat actions"
 }

@@ -1,7 +1,6 @@
 import { memo, type ReactNode } from 'react';
 import { Box, Chip, Divider, Link, Stack, Typography } from '@mui/material';
 import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
-import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ChatMessageView, ChatAttachmentView } from '@carlog/contracts';
@@ -87,25 +86,19 @@ export const ChatBubble = memo(function ChatBubble({ role, content, attachments,
     </Stack>
   ) : null;
 
-  // Assistant: avatar + full-width, markdown-rendered text (no heavy bubble).
+  // Assistant: markdown on a surface bubble that may use the full width (tables, lists).
   if (role === 'assistant') {
     return (
-      <Stack direction="row" spacing={1.25} sx={{ alignItems: 'flex-start' }}>
-        <Box sx={{
-          width: 30, height: 30, borderRadius: '50%', flexShrink: 0, mt: 0.25,
-          display: 'grid', placeItems: 'center', color: 'primary.main',
-          bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(91,91,214,0.18)' : 'rgba(91,91,214,0.10)'),
-        }}>
-          <SmartToyOutlinedIcon sx={{ fontSize: 18 }} />
-        </Box>
-        <Box sx={{ minWidth: 0, flexGrow: 1, pt: 0.25, overflowWrap: 'anywhere' }}>
-          {attachmentStack}
-          {content ? <Markdown remarkPlugins={[remarkGfm]} components={md}>{content}</Markdown> : null}
-          {actions.length > 0 && onResolveAction ? (
-            <ChatActions actions={actions} onResolve={onResolveAction} busy={resolving ?? false} />
-          ) : null}
-        </Box>
-      </Stack>
+      <Box sx={{
+        maxWidth: { xs: '94%', sm: '85%' }, width: 'fit-content', px: 1.75, py: 1.25, bgcolor: 'background.paper',
+        borderRadius: '20px', borderBottomLeftRadius: 6, overflowWrap: 'anywhere',
+      }}>
+        {attachmentStack}
+        {content ? <Markdown remarkPlugins={[remarkGfm]} components={md}>{content}</Markdown> : null}
+        {actions.length > 0 && onResolveAction ? (
+          <ChatActions actions={actions} onResolve={onResolveAction} busy={resolving ?? false} />
+        ) : null}
+      </Box>
     );
   }
 
@@ -116,11 +109,11 @@ export const ChatBubble = memo(function ChatBubble({ role, content, attachments,
         {attachmentStack}
         {content ? (
           <Box sx={{
-            px: 1.5, py: 1, borderRadius: 2.5, borderTopRightRadius: 0.5,
+            px: 1.75, py: 1.25, borderRadius: '20px', borderBottomRightRadius: 6,
             whiteSpace: 'pre-wrap', wordBreak: 'break-word',
             bgcolor: 'primary.main', color: 'primary.contrastText',
           }}>
-            <Typography variant="body2" sx={{ lineHeight: 1.5 }}>{content}</Typography>
+            <Typography variant="body2" sx={{ lineHeight: 1.5, fontWeight: 600 }}>{content}</Typography>
           </Box>
         ) : null}
       </Box>

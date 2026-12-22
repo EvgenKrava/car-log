@@ -16,6 +16,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { formatCost } from '../lib/format-cost';
 import { carTitle, eventsByYear, ownLogUrl, partLabel, periodLabel, spendLabel } from '../lib/sale-page';
 import { saveSalePdf } from '../lib/sale-pdf';
+import { modeColors } from '../theme';
 import { todayISO } from '../lib/reminder-view';
 
 const FUEL_ICONS: Record<FuelType, React.ReactNode> = {
@@ -95,7 +96,7 @@ function PublicHero({ car }: { car: PublicCar }) {
   return (
     <Card>
       <CardContent sx={{ p: { xs: 2.5, sm: 3 }, '&:last-child': { pb: { xs: 2.5, sm: 3 } } }}>
-        <Typography variant="body2" sx={{ fontWeight: 800, color: 'primary.main' }}>{t('share:historyBadge')}</Typography>
+        <Typography variant="body2" sx={{ fontWeight: 800, color: (theme) => modeColors(theme).accentText }}>{t('share:historyBadge')}</Typography>
         <Typography variant="h4" component="h1" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{carTitle(car)}</Typography>
         <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.75, color: 'text.secondary' }}>
           {FUEL_ICONS[car.fuelType]}
