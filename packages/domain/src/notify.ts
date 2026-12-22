@@ -14,7 +14,7 @@ export type NotifyCondition = {
 // Whole-day difference, UTC-anchored (mirrors packages/domain/src/reminder.ts). Only the
 // date part of either input is used, so a full ISO datetime (e.g. mileageUpdatedAt) works
 // the same as a plain YYYY-MM-DD (e.g. a lastNotified entry).
-const daysBetween = (fromISO: string, toISO: string): number => {
+export const daysBetween = (fromISO: string, toISO: string): number => {
   const from = Date.parse(`${fromISO.slice(0, 10)}T00:00:00.000Z`);
   const to = Date.parse(`${toISO.slice(0, 10)}T00:00:00.000Z`);
   return Math.floor((to - from) / 86_400_000);

@@ -11,6 +11,7 @@ import { InMemoryReminderRepository } from './in-memory-reminder-repository';
 import { InMemoryChatSessionRepository } from './in-memory-chat-session-repository';
 import { InMemoryTranscribeProvider } from './in-memory-transcribe-provider';
 import { InMemoryPushSubscriptionRepository } from './in-memory-push-subscription-repository';
+import { InMemoryEmailSubscriptionRepository } from './in-memory-email-subscription-repository';
 import { InMemoryUsageQuota } from './in-memory-usage-quota';
 import { InMemoryUserDataRepository } from './in-memory-user-data-repository';
 import { LlmUnavailableError } from './llm-errors';
@@ -28,7 +29,7 @@ const storage: PhotoStorage = {
 };
 let enqueueSpy: ReturnType<typeof vi.fn>;
 const identity: IdentityDeleter = { deleteUser: vi.fn(async () => {}) };
-let deps: { cars: InMemoryCarRepository; storage: PhotoStorage; events: InMemoryEventRepository; proofs: InMemoryProofRepository; reminders: InMemoryReminderRepository; llm: InMemoryLlmProvider; sessions: InMemoryChatSessionRepository; transcriber: InMemoryTranscribeProvider; importJobs: InMemoryImportJobRepository; enqueueImport: ReturnType<typeof vi.fn>; loadScanBase64: (key: string) => Promise<string | null>; loadAppShell: () => Promise<string | null>; webOrigin: string; newId: () => string; identity: IdentityDeleter; pushSubs: InMemoryPushSubscriptionRepository; quota: InMemoryUsageQuota; userData: InMemoryUserDataRepository; aiSettings: AiSettingsDeps; claimLegacy: (sub: string, username: string) => Promise<number>; planLimits?: () => Promise<PlanLimits> };
+let deps: { cars: InMemoryCarRepository; storage: PhotoStorage; events: InMemoryEventRepository; proofs: InMemoryProofRepository; reminders: InMemoryReminderRepository; llm: InMemoryLlmProvider; sessions: InMemoryChatSessionRepository; transcriber: InMemoryTranscribeProvider; importJobs: InMemoryImportJobRepository; enqueueImport: ReturnType<typeof vi.fn>; loadScanBase64: (key: string) => Promise<string | null>; loadAppShell: () => Promise<string | null>; webOrigin: string; newId: () => string; identity: IdentityDeleter; pushSubs: InMemoryPushSubscriptionRepository; emailSubs: InMemoryEmailSubscriptionRepository; emailEnabled: boolean; verifiedEmail: (username: string) => Promise<string | null>; quota: InMemoryUsageQuota; userData: InMemoryUserDataRepository; aiSettings: AiSettingsDeps; claimLegacy: (sub: string, username: string) => Promise<number>; planLimits?: () => Promise<PlanLimits> };
 beforeEach(() => {
   cars = new InMemoryCarRepository();
   enqueueSpy = vi.fn().mockResolvedValue(undefined);
@@ -47,6 +48,7 @@ beforeEach(() => {
     newId: () => crypto.randomUUID(),
     identity,
     pushSubs: new InMemoryPushSubscriptionRepository(),
+    emailSubs: new InMemoryEmailSubscriptionRepository(), emailEnabled: true, verifiedEmail: async () => 'a@example.com',
     quota: new InMemoryUsageQuota(),
     userData: new InMemoryUserDataRepository(),
     aiSettings: inMemoryAiSettingsDeps(),

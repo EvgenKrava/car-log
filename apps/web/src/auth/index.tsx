@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
+import { saveReturnPath } from '../lib/paths';
 import { Box, CircularProgress } from '@mui/material';
 import { signInWithRedirect, signOut as awsSignOut, fetchAuthSession } from 'aws-amplify/auth';
 import { Hub } from 'aws-amplify/utils';
@@ -154,6 +155,14 @@ export function useAuth(): AuthValue {
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { status, hasAccess, ready } = useAuth();
+  const { pathname, search, hash } = useLocation();
+  // Only for arriving signed out: after signing out here, the next sign-in (maybe another
+  // person's) starts from the garage.
+  const wasSignedIn = useRef(false);
+  useEffect(() => {
+    if (status === 'authenticated') wasSignedIn.current = true;
+    else if (status === 'unauthenticated' && !wasSignedIn.current) saveReturnPath(pathname + search + hash);
+  }, [status, pathname, search, hash]);
   if (status === 'unauthenticated') return <Navigate to="/login" replace />;
   if (status === 'authenticated' && !hasAccess) return <NoAccess />;
   if (status === 'loading' || !ready) {

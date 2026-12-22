@@ -22,6 +22,7 @@ export * from './reminder';
 export * from './reminder-repository';
 export { toCarExport } from './car-export';
 export * from './notify';
+export * from './reminder-email';
 export * from './usage-quota';
 export * from './plan-limits';
 export * from './user-data-repository';

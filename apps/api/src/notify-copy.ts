@@ -6,10 +6,10 @@ export type PushPayload = { title: string; body: string; url: string };
 // Server-side copy table, NOT an i18n framework: three languages, plain constants. The
 // notify worker has no browser i18n context, and pulling in a full i18n library for two
 // push-notification strings would be overkill.
-type Lang = 'uk' | 'ru' | 'en';
-const pick = (lang: Lang, t: Record<Lang, string>): string => t[lang];
+export type Lang = 'uk' | 'ru' | 'en';
+export const pick = (lang: Lang, t: Record<Lang, string>): string => t[lang];
 
-const carName = (car: Car): string => car.nickname || `${car.make} ${car.model}`;
+export const carName = (car: Car): string => car.nickname || `${car.make} ${car.model}`;
 
 const mileageBody = (daysStale: number, lang: Lang): string =>
   pick(lang, {
@@ -20,20 +20,20 @@ const mileageBody = (daysStale: number, lang: Lang): string =>
 
 // Whole days between two YYYY-MM-DD (or ISO datetime) dates, UTC-anchored — same
 // convention as packages/domain/src/notify.ts. Positive = dueDate is in the future.
-const daysUntil = (today: string, dueDate: string): number => {
+export const daysUntil = (today: string, dueDate: string): number => {
   const from = Date.parse(`${today.slice(0, 10)}T00:00:00.000Z`);
   const to = Date.parse(`${dueDate.slice(0, 10)}T00:00:00.000Z`);
   return Math.round((to - from) / 86_400_000);
 };
 
 // "In N km" / "N km overdue" — km ≤ 0 means the due mileage has already passed.
-const kmTargetBody = (n: number, lang: Lang): string => {
+export const kmTargetBody = (n: number, lang: Lang): string => {
   if (n <= 0) return pick(lang, { uk: `Прострочено на ${-n} км`, ru: `Просрочено на ${-n} км`, en: `${-n} km overdue` });
   return pick(lang, { uk: `За ${n} км`, ru: `Через ${n} км`, en: `In ${n} km` });
 };
 
 // "In N days" / "N days overdue" — mirrors kmTargetBody; days ≤ 0 means today >= dueDate.
-const dateTargetBody = (n: number, lang: Lang): string => {
+export const dateTargetBody = (n: number, lang: Lang): string => {
   if (n <= 0) return pick(lang, { uk: `Прострочено на ${-n} дн.`, ru: `Просрочено на ${-n} дн.`, en: `${-n} days overdue` });
   return pick(lang, { uk: `За ${n} дн.`, ru: `Через ${n} дн.`, en: `In ${n} days` });
 };

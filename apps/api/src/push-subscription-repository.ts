@@ -1,5 +1,5 @@
 import {
-  DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand, ScanCommand,
+  DynamoDBDocumentClient, GetCommand, PutCommand, DeleteCommand, QueryCommand, ScanCommand,
 } from '@aws-sdk/lib-dynamodb';
 import type { PushSubscription } from '@carlog/contracts';
 
@@ -22,6 +22,8 @@ export interface PushSubscriptionRepository {
   // when one exists for the same (ownerId, endpointHash) key.
   upsert(rec: PushSubscriptionRecord): Promise<void>;
   listAll(): Promise<PushSubscriptionRecord[]>;
+  /** Whether the owner has at least one live push subscription (any device). */
+  hasAny(ownerId: string): Promise<boolean>;
   delete(ownerId: string, endpointHash: string): Promise<void>;
   saveLastNotified(ownerId: string, endpointHash: string, map: Record<string, string>): Promise<void>;
 }
@@ -77,6 +79,17 @@ export class DynamoPushSubscriptionRepository implements PushSubscriptionReposit
       pages += 1;
     } while (ExclusiveStartKey && pages < 10);
     return collected;
+  }
+
+  // DynamoDB removes expired rows up to a few days late, so the TTL is checked here too.
+  async hasAny(ownerId: string): Promise<boolean> {
+    const res = await this.client.send(new QueryCommand({
+      TableName: this.tableName,
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+      ExpressionAttributeValues: { ':pk': pk(ownerId), ':sk': SK_PREFIX },
+    }));
+    const now = Date.now() / 1000;
+    return (res.Items ?? []).some((item) => (item as Row).ttl > now);
   }
 
   async delete(ownerId: string, endpointHash: string): Promise<void> {

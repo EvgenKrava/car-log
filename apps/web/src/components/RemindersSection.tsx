@@ -13,6 +13,7 @@ import { pushSupported, subscribeToPush } from '../lib/push';
 import { isStandalone } from '../lib/install-mode';
 import { tokens } from '../theme/tokens';
 import { OverdueReminderCard, ReminderRow } from './ReminderCard';
+import { EmailRemindersOffer } from './EmailRemindersOffer';
 import { ReminderFormDialog } from './ReminderFormDialog';
 import { CompleteReminderDialog } from './CompleteReminderDialog';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -137,6 +138,7 @@ export const RemindersSection = forwardRef<RemindersSectionHandle, { car: Car }>
         </Reveal>
       )}
       {isLoading || isError ? null : presetChips}
+      {reminders?.length ? <EmailRemindersOffer /> : null}
 
       <ReminderFormDialog open={formOpen} onClose={() => setFormOpen(false)} carId={car.id}
         mode={editing ? 'edit' : 'create'} reminder={editing} initial={preset} />

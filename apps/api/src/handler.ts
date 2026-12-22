@@ -15,6 +15,8 @@ import { DynamoReminderRepository } from './dynamo-reminder-repository';
 import { DynamoImportJobRepository } from './import-job-repository';
 import { DynamoChatSessionRepository } from './dynamo-chat-session-repository';
 import { DynamoPushSubscriptionRepository } from './push-subscription-repository';
+import { DynamoEmailSubscriptionRepository } from './email-subscription-repository';
+import { SesEmailSender } from './email-sender';
 import { DynamoUsageQuota } from './dynamo-usage-quota';
 import { ssmPlanLimits } from './plan-limits-source';
 import { DynamoUserDataRepository } from './dynamo-user-data-repository';
@@ -66,6 +68,10 @@ const identity = new CognitoIdentity(
 );
 const reminders = new DynamoReminderRepository(tableName, client);
 const pushSubs = new DynamoPushSubscriptionRepository(tableName, client);
+const emailSubs = new DynamoEmailSubscriptionRepository(tableName, client);
+// Empty until SES is approved for production (infra/main/variables.tf, reminder_email_from).
+const emailFrom = process.env.REMINDER_EMAIL_FROM ?? '';
+const verifiedEmail = (username: string) => identity.verifiedEmail(username);
 const quota = new DynamoUsageQuota(tableName, client);
 const userData = new DynamoUserDataRepository(tableName, client);
 const pushSender = new WebPushSender();
@@ -131,6 +137,9 @@ const deps: RouteDeps = {
   newId: () => crypto.randomUUID(),
   identity,
   pushSubs,
+  emailSubs,
+  emailEnabled: emailFrom !== '',
+  verifiedEmail,
   quota,
   userData,
   aiSettings,
@@ -184,7 +193,12 @@ export async function handler(
   // Gateway envelope either.
   if (isNotifyPayload(event)) {
     await runNotifyJob(
-      { subs: pushSubs, cars, reminders, sender: pushSender, remainingMs: () => context.getRemainingTimeInMillis() },
+      {
+        subs: pushSubs, cars, reminders, sender: pushSender, remainingMs: () => context.getRemainingTimeInMillis(),
+        email: emailFrom
+          ? { emailSubs, emailSender: new SesEmailSender(emailFrom), verifiedEmail, webOrigin: process.env.WEB_ORIGIN ?? '' }
+          : undefined,
+      },
       event,
     );
     return;
