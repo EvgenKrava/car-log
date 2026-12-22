@@ -14,6 +14,7 @@ import { handleScanRoute } from './scan-routes';
 import { handleAdminRoute } from './admin-routes';
 import type { AiSettingsDeps } from './ai-settings-service';
 import { handlePublicRoute } from './public-routes';
+import { handleSharePageRoute } from './share-page-route';
 import { handleMeRoute } from './me-routes';
 import { quotaKindFor } from './quota-gate';
 import { hasAccess, isAdmin } from './admin-guard';
@@ -43,6 +44,9 @@ export type RouteDeps = {
   importJobs: ImportJobRepository;
   enqueueImport: (p: ImportWorkPayload) => Promise<void>;
   loadScanBase64: (key: string) => Promise<string | null>;
+  /** The web app's app.html, served with link-preview tags on /s/{carId}; null when unreadable. */
+  loadAppShell: () => Promise<string | null>;
+  webOrigin: string;
   newId: () => string;
   adminUsers: CognitoUserAdmin;
   metrics: MetricsPort;
@@ -63,6 +67,14 @@ export function route(deps: RouteDeps, event: ApiEvent): Promise<ApiResult> {
     if (path.startsWith('/public/')) {
       const result = await handlePublicRoute(
         { cars: deps.cars, events: deps.events },
+        event,
+      );
+      if (result) return result;
+    }
+
+    if (path.startsWith('/s/')) {
+      const result = await handleSharePageRoute(
+        { cars: deps.cars, events: deps.events, loadAppShell: deps.loadAppShell, webOrigin: deps.webOrigin },
         event,
       );
       if (result) return result;
@@ -173,8 +185,8 @@ export function route(deps: RouteDeps, event: ApiEvent): Promise<ApiResult> {
       return ok(201, await deps.cars.create(car));
     }
     if (id && path === `/cars/${id}/sharing` && method === 'PUT') {
-      const { shared } = SetSharingSchema.parse(body);
-      return ok(200, await deps.cars.setShared(ownerId, id, shared));
+      const { shared, settings } = SetSharingSchema.parse(body);
+      return ok(200, await deps.cars.setShared(ownerId, id, shared, settings));
     }
     if (id && path === `/cars/${id}` && method === 'PUT') {
       const input = CreateCarSchema.parse(body);

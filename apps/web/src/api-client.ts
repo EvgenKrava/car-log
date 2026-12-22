@@ -36,6 +36,7 @@ import {
   type MetricsResponse,
   PublicCarSchema,
   type PublicCar,
+  type SetSharingInput,
   ChatSessionSchema,
   ChatSessionSummarySchema,
   PostMessageResponseSchema,
@@ -87,8 +88,8 @@ export const updateCar = (token: string, id: string, input: CreateCarInput): Pro
 export const deleteCar = (token: string, id: string): Promise<void> =>
   request(token, `/cars/${id}`, CarSchema, { method: 'DELETE' }).then(() => undefined);
 
-export const setCarSharing = (token: string, carId: string, shared: boolean): Promise<Car> =>
-  request(token, `/cars/${carId}/sharing`, CarSchema, { method: 'PUT', body: JSON.stringify({ shared }) });
+export const setCarSharing = (token: string, carId: string, input: SetSharingInput): Promise<Car> =>
+  request(token, `/cars/${carId}/sharing`, CarSchema, { method: 'PUT', body: JSON.stringify(input) });
 
 export async function getPublicCar(carId: string): Promise<PublicCar> {
   const res = await fetch(`${API_URL}/public/cars/${encodeURIComponent(carId)}`);

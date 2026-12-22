@@ -74,8 +74,8 @@ export default defineConfig({
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // heic2any (1.35 MB) is a dynamic import used only for HEIC scans — fetch on
-        // demand, never precache it on install.
-        globIgnores: ['**/heic2any-*.js'],
+        // demand, never precache it on install. Same for the PDF maker and link-preview images.
+        globIgnores: ['**/heic2any-*.js', '**/pdfmake-*.js', '**/vfs_fonts-*.js', 'og/**'],
       },
       devOptions: { enabled: false },
     }),

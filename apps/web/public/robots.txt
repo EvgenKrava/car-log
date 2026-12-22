@@ -1,2 +1,6 @@
+# Shared car pages stay out of search (noindex in the HTML), but some messengers check this
+# file before they draw a link preview.
 User-agent: *
+Allow: /s/
+Allow: /og/
 Disallow: /

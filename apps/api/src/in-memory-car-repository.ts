@@ -1,4 +1,4 @@
-import type { Car, CreateCarInput } from '@carlog/contracts';
+import type { Car, CreateCarInput, ShareSettings } from '@carlog/contracts';
 import { CarNotFoundError, type CarRepository } from '@carlog/domain';
 
 export class InMemoryCarRepository implements CarRepository {
@@ -27,6 +27,7 @@ export class InMemoryCarRepository implements CarRepository {
       updatedAt: new Date().toISOString(),
       mileageUpdatedAt: mileageUpdatedAt ?? existing.mileageUpdatedAt,
       shared: existing.shared,
+      shareSettings: existing.shareSettings,
     };
     this.cars.set(this.key(ownerId, id), updated);
     return updated;
@@ -34,10 +35,10 @@ export class InMemoryCarRepository implements CarRepository {
   async delete(ownerId: string, id: string): Promise<void> {
     if (!this.cars.delete(this.key(ownerId, id))) throw new CarNotFoundError(id);
   }
-  async setShared(ownerId: string, id: string, shared: boolean): Promise<Car> {
+  async setShared(ownerId: string, id: string, shared: boolean, settings?: ShareSettings): Promise<Car> {
     const car = await this.getById(ownerId, id);
     if (!car) throw new CarNotFoundError(id);
-    const updated: Car = { ...car, shared };
+    const updated: Car = { ...car, shared, shareSettings: settings ?? car.shareSettings };
     this.cars.set(this.key(ownerId, id), updated);
     if (shared) this.sharedIndex.set(id, ownerId); else this.sharedIndex.delete(id);
     return updated;
