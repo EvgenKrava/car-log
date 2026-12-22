@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './auth';
-import type { CreateCarInput, CreateEventInput, CreateReminderInput, CompleteReminderInput, Event, CarExport, UpdateAiSettingsInput, TestAiSettingsInput } from '@carlog/contracts';
+import type { CreateCarInput, CreateEventInput, CreateReminderInput, CompleteReminderInput, Event, CarExport, SetSharingInput, UpdateAiSettingsInput, TestAiSettingsInput } from '@carlog/contracts';
 import { createCar, deleteCar, getCar, listCars, updateCar, setCarSharing, getPublicCar, getEvents, createEvent, updateEvent, deleteEvent, listProofs, uploadProof, deleteProof, extractEvents, presignImportTxt, createImportJob, getImportJob, latestImportJob, deleteImportJob, uploadToS3, presignScan, extractFromScan, importCar, listChatSessions, createChatSession, getChatSession, renameChatSession, deleteChatSession, postChatMessage, resolveChatAction, uploadChatAttachment, transcribeAudio, getReminders, createReminder, updateReminder, deleteReminder, completeReminder, listUsers, getMetrics, setUserAdmin, setUserEnabled, deleteUser, deleteMe, getAiSettings, updateAiSettings, testAiSettings } from './api-client';
 import { prepareScanFile } from './lib/prepare-scan';
 
@@ -58,7 +58,7 @@ export function useSetCarSharing() {
   const token = accessToken ?? '';
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ carId, shared }: { carId: string; shared: boolean }) => setCarSharing(token, carId, shared),
+    mutationFn: ({ carId, ...input }: SetSharingInput & { carId: string }) => setCarSharing(token, carId, input),
     onSuccess: (_data, { carId }) => {
       void qc.invalidateQueries({ queryKey: ['cars', carId] });
       void qc.invalidateQueries({ queryKey: ['cars'] });

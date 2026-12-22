@@ -26,3 +26,4 @@ export * from './usage-quota';
 export * from './plan-limits';
 export * from './user-data-repository';
 export { deleteAccount, OWNER_PREFIXES, type DeleteAccountDeps } from './delete-account';
+export { summarizeHistory } from './share-summary';

@@ -1,4 +1,4 @@
-import type { Car, CreateCarInput } from '@carlog/contracts';
+import type { Car, CreateCarInput, ShareSettings } from '@carlog/contracts';
 
 export interface CarRepository {
   create(car: Car): Promise<Car>;
@@ -9,6 +9,7 @@ export interface CarRepository {
   // odometer signal moves.
   update(ownerId: string, id: string, input: CreateCarInput, mileageUpdatedAt?: string): Promise<Car>;
   delete(ownerId: string, id: string): Promise<void>;
-  setShared(ownerId: string, id: string, shared: boolean): Promise<Car>;
+  // settings: replaced when given, kept as stored when absent.
+  setShared(ownerId: string, id: string, shared: boolean, settings?: ShareSettings): Promise<Car>;
   findSharedOwnerId(carId: string): Promise<string | null>;
 }

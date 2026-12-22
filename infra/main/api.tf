@@ -94,6 +94,14 @@ resource "aws_apigatewayv2_route" "mcp" {
   target    = "integrations/${aws_apigatewayv2_integration.api.id}"
 }
 
+# The shared car page itself, reached through CloudFront (web.tf): app.html plus link-preview tags.
+resource "aws_apigatewayv2_route" "share_page" {
+  for_each  = toset(["GET", "HEAD"])
+  api_id    = aws_apigatewayv2_api.main.id
+  route_key = "${each.key} /s/{carId}"
+  target    = "integrations/${aws_apigatewayv2_integration.api.id}"
+}
+
 resource "aws_apigatewayv2_stage" "default" {
   api_id      = aws_apigatewayv2_api.main.id
   name        = "$default"
