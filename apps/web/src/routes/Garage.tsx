@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Button, Container, Fab, Grid, Stack } from '@mui/material';
+import { Box, Button, Container, Fab, Grid, Stack } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import { useCars } from '../queries';
@@ -10,7 +10,8 @@ import { ImportCarDialog } from '../components/ImportCarDialog';
 import { AddCarSheet } from '../components/AddCarSheet';
 import { NotificationBell } from '../components/NotificationBell';
 import { AppShell } from '../components/ui/AppShell';
-import { PageHeader } from '../components/ui/PageHeader';
+import { ScreenTitle } from '../components/ui/ScreenTitle';
+import { UserMenu } from '../components/ui/UserMenu';
 import { EmptyState } from '../components/ui/EmptyState';
 import { StatusView } from '../components/ui/StatusView';
 import { VehicleCardSkeleton } from '../components/ui/skeletons';
@@ -30,8 +31,14 @@ export function Garage() {
 
   return (
     <AppShell>
-      <PageHeader title={t('common:appName')} actions={cars?.length ? <NotificationBell cars={cars} /> : null} />
-      <Container sx={{ py: 3 }}>
+      <Container sx={{ pt: { xs: 'calc(env(safe-area-inset-top) + 16px)', md: 4 } }}>
+        <Box sx={{ mb: 2, '& .MuiIconButton-root': { width: 44, height: 44, bgcolor: 'background.paper' } }}>
+          <ScreenTitle
+            title={t('garage:title')}
+            overline={t('common:appName')}
+            actions={<>{cars?.length ? <NotificationBell cars={cars} /> : null}<UserMenu /></>}
+          />
+        </Box>
         {isLoading ? (
           <Grid container spacing={2}>
             {[0, 1, 2].map((i) => (

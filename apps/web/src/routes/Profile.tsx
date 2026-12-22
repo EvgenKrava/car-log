@@ -12,13 +12,14 @@ import DarkModeIcon from '@mui/icons-material/DarkMode';
 import SettingsBrightnessIcon from '@mui/icons-material/SettingsBrightness';
 import TuneIcon from '@mui/icons-material/Tune';
 import InstallMobileIcon from '@mui/icons-material/InstallMobile';
-import VerifiedIcon from '@mui/icons-material/Verified';
 import LogoutIcon from '@mui/icons-material/Logout';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { useAuth } from '../auth';
 import { AppShell } from '../components/ui/AppShell';
 import { PageHeader } from '../components/ui/PageHeader';
+import { SoftBadge } from '../components/ui/SoftBadge';
+import { tokens } from '../theme/tokens';
 import { useThemeMode, type ThemeMode } from '../lib/theme-mode';
 import { isStandalone } from '../lib/install-mode';
 import { GARAGE_PATH } from '../lib/paths';
@@ -35,7 +36,7 @@ function SettingRow({ label, control }: { label: string; control: React.ReactNod
       justifyContent="space-between"
       alignItems={{ xs: 'flex-start', sm: 'center' }}
       spacing={1}
-      sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider', '&:last-of-type': { borderBottom: 0, pb: 0 } }}
+      sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider', '&:last-child': { borderBottom: 0, pb: 0 } }}
     >
       <Typography color="text.secondary">{label}</Typography>
       {control}
@@ -43,25 +44,11 @@ function SettingRow({ label, control }: { label: string; control: React.ReactNod
   );
 }
 
-// Section header inside a card: small icon in a tinted square + title, echoing
-// the vehicle hero's stat-tile language so the app reads as one system.
+// Section header inside a card: an icon on the soft accent beside the title.
 function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
     <Stack direction="row" spacing={1.25} alignItems="center" sx={{ mb: 1 }}>
-      <Box
-        sx={{
-          width: 32,
-          height: 32,
-          borderRadius: 2,
-          display: 'grid',
-          placeItems: 'center',
-          color: 'primary.main',
-          bgcolor: (theme) =>
-            theme.palette.mode === 'dark' ? 'rgba(255,122,69,0.16)' : 'rgba(255,122,69,0.08)',
-        }}
-      >
-        {icon}
-      </Box>
+      <SoftBadge size={36}>{icon}</SoftBadge>
       <Typography variant="h6">{title}</Typography>
     </Stack>
   );
@@ -95,46 +82,23 @@ export function Profile() {
       <PageHeader title={t('common:profile')} onBack={() => navigate(GARAGE_PATH)} />
       <Container maxWidth="sm" sx={{ py: 3 }}>
         <Stack spacing={2}>
-          {/* Identity hero — same accent-wash treatment as the vehicle hero. */}
-          <Card sx={{ overflow: 'hidden' }}>
-            <Box
-              sx={{
-                background: (theme) =>
-                  theme.palette.mode === 'dark'
-                    ? 'linear-gradient(135deg, rgba(255,122,69,0.20) 0%, rgba(255,122,69,0.05) 55%, transparent 100%)'
-                    : 'linear-gradient(135deg, rgba(255,122,69,0.10) 0%, rgba(255,122,69,0.03) 55%, transparent 100%)',
-              }}
-            >
-              <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
-                <Stack direction="row" spacing={2} alignItems="center">
-                  <Avatar
-                    sx={{
-                      width: 64,
-                      height: 64,
-                      fontSize: 26,
-                      fontWeight: 700,
-                      bgcolor: 'primary.main',
-                    }}
-                  >
-                    {initial}
-                  </Avatar>
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography variant="h5" noWrap sx={{ wordBreak: 'break-all' }}>
-                      {email ?? '—'}
-                    </Typography>
-                    <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.5, color: 'text.secondary' }}>
-                      <VerifiedIcon sx={{ fontSize: 16 }} color="primary" />
-                      <Typography variant="body2">{t('common:account')}</Typography>
-                    </Stack>
-                  </Box>
-                </Stack>
-              </CardContent>
-            </Box>
+          <Card sx={{ bgcolor: 'primary.main', color: 'primary.contrastText' }}>
+            <CardContent sx={{ p: { xs: 2.5, sm: 3 }, '&:last-child': { pb: { xs: 2.5, sm: 3 } } }}>
+              <Stack direction="row" spacing={2} alignItems="center">
+                <Avatar sx={{ width: 64, height: 64, fontSize: 28, fontWeight: 900, bgcolor: tokens.color.onAccent, color: '#FFFFFF' }}>
+                  {initial}
+                </Avatar>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography sx={{ fontSize: 14, fontWeight: 800, color: tokens.color.onAccentMuted }}>{t('common:account')}</Typography>
+                  <Typography sx={{ fontSize: 18, lineHeight: '24px', fontWeight: 900, overflowWrap: 'anywhere' }}>{email ?? '—'}</Typography>
+                </Box>
+              </Stack>
+            </CardContent>
           </Card>
 
           <Card>
             <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
-              <SectionTitle icon={<TuneIcon sx={{ fontSize: 18 }} />} title={t('common:settings')} />
+              <SectionTitle icon={<TuneIcon sx={{ fontSize: 20 }} />} title={t('common:settings')} />
 
               <SettingRow
                 label={t('common:theme')}
@@ -147,7 +111,7 @@ export function Profile() {
                     aria-label={t('common:theme')}
                   >
                     {THEME_OPTIONS.map((o) => (
-                      <ToggleButton key={o.value} value={o.value} sx={{ px: 1.5, gap: 0.75, textTransform: 'none' }}>
+                      <ToggleButton key={o.value} value={o.value} sx={{ px: 1.5, gap: 0.75, textTransform: 'none', '@media (max-width:379px)': { '& .MuiSvgIcon-root': { display: 'none' } } }}>
                         {o.icon}
                         {t(o.labelKey)}
                       </ToggleButton>
@@ -177,7 +141,7 @@ export function Profile() {
 
           <Card>
             <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
-              <SectionTitle icon={<InstallMobileIcon sx={{ fontSize: 18 }} />} title={t('common:app')} />
+              <SectionTitle icon={<InstallMobileIcon sx={{ fontSize: 20 }} />} title={t('common:app')} />
               <SettingRow
                 label={t('common:installApp')}
                 control={
@@ -195,7 +159,7 @@ export function Profile() {
               sign-ins, but account deletion is available to federated users too. */}
           <Card>
             <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
-              <SectionTitle icon={<VerifiedIcon sx={{ fontSize: 18 }} />} title={t('common:account')} />
+              <SectionTitle icon={<LockOutlinedIcon sx={{ fontSize: 20 }} />} title={t('common:account')} />
               {!isFederated && (
                 <SettingRow
                   label={t('auth:changePassword')}

@@ -21,5 +21,6 @@
   "notificationsCount_few": "{{count}} нагадування потребують уваги",
   "notificationsCount_many": "{{count}} нагадувань потребують уваги",
   "notificationsCount_other": "{{count}} нагадування потребують уваги",
-  "nothingDue": "Нічого не горить. Усе гаразд."
+  "nothingDue": "Нічого не горить. Усе гаразд.",
+  "title": "Гараж"
 }

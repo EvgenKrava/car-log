@@ -43,5 +43,11 @@
   "planLimit_cars": "Бесплатный план включает {{count}} авто.",
   "planLimit_ocrScansPerMonth": "Вы использовали все {{count}} сканирований чеков в этом месяце.",
   "planUpgradeHint": "Only Tools Plus снимает лимит авто и даёт 100 сканирований в месяц.",
-  "planUpgrade": "Оформить Plus"
+  "planUpgrade": "Оформить Plus",
+  "back": "Назад",
+  "install": "Установить",
+  "installTitle": "Установите CarLog, чтобы открывать его сразу",
+  "installIos": "Нажмите «Поделиться», затем «На экран Домой».",
+  "gotIt": "Понятно",
+  "notNow": "Не сейчас"
 }

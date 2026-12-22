@@ -21,6 +21,13 @@ const visuallyHidden: SxProps<Theme> = {
   width: '1px',
 };
 
+// The composer's main action is a solid orange circle, whether it is the mic or send.
+const solid: SxProps<Theme> = {
+  bgcolor: 'primary.main', color: 'primary.contrastText',
+  '&:hover': { bgcolor: 'primary.dark' },
+  '&.Mui-disabled': { bgcolor: 'action.disabledBackground' },
+};
+
 type Props = {
   // Preferred path: the button IS the hold-to-record pointer-gesture target. The parent
   // owns the gesture reducer (hold-gesture.ts) and the recorder hook; this component just
@@ -83,7 +90,7 @@ export function VoiceComposerButton({
       <IconButton aria-label={t('chat:voiceHoldHint')} disabled={transcribing}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
-        sx={{ touchAction: 'none' }}>
+        sx={{ ...solid, touchAction: 'none' }}>
         <MicNoneIcon />
       </IconButton>
     );
@@ -109,14 +116,14 @@ export function VoiceComposerButton({
 
   if (!recorderSupported && speechSupported && !canSend) {
     return (
-      <IconButton onClick={onSpeechStart} aria-label={t('chat:voiceStart')} aria-pressed={false}>
+      <IconButton onClick={onSpeechStart} aria-label={t('chat:voiceStart')} aria-pressed={false} sx={solid}>
         <MicNoneIcon />
       </IconButton>
     );
   }
 
   return (
-    <IconButton type="submit" color="primary" aria-label={t('chat:send')} disabled={!canSend || sending}>
+    <IconButton type="submit" aria-label={t('chat:send')} disabled={!canSend || sending} sx={solid}>
       <SendIcon />
     </IconButton>
   );

@@ -34,5 +34,6 @@
   "voiceSlideCancel": "Проведіть, щоб скасувати",
   "voiceTranscribing": "Розпізнаю…",
   "voiceRetry": "Не розчув — спробуйте ще",
-  "voiceTooLong": "Запис обмежено 60 секундами"
+  "voiceTooLong": "Запис обмежено 60 секундами",
+  "sessionActions": "Дії з чатом"
 }
