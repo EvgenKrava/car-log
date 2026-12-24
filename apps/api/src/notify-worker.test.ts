@@ -124,6 +124,23 @@ describe('runNotifyJob', () => {
     expect(payloads.some((p) => p.url === `/cars/${carId}?tab=reminders`)).toBe(true);
   });
 
+  it('two reminders due on the same day arrive as one push', async () => {
+    await cars.create(car({ mileageUpdatedAt: `${TODAY}T00:00:00.000Z` }));
+    for (const [id, title] of [['33333333-3333-4333-8333-333333333333', 'Oil'], ['44444444-4444-4444-8444-444444444444', 'Tyres']] as const) {
+      await reminders.create({
+        id, title, carId: car().id, ownerId: OWNER_A, category: 'oil_change', dueDate: TODAY,
+        createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+      });
+    }
+    await subs.upsert(subscriptionRecord());
+
+    await runNotifyJob(deps(), { jobType: 'notify' });
+
+    expect(sender.sent).toHaveLength(1);
+    expect(sender.sent[0]!.payload).toContain('Oil');
+    expect(sender.sent[0]!.payload).toContain('Tyres');
+  });
+
   it('a throwing car-load for one subscription does not stop the next', async () => {
     await cars.create(car({ id: '22222222-2222-4222-8222-222222222222', ownerId: OWNER_B }));
     await subs.upsert(subscriptionRecord({ ownerId: OWNER_A, endpointHash: 'hash-a', subscription: { endpoint: 'https://push.example.com/sub/a', keys: { p256dh: 'p', auth: 'a' }, lang: 'en' } }));

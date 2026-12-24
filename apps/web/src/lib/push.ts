@@ -1,5 +1,10 @@
 import type { Language as AppLanguage } from '../i18n/resolve-language';
 import { savePushSubscription, deletePushSubscription } from '../api-client';
+import { isIOS } from './install-mode';
+
+// Set when the person turned push off here. The browser permission stays granted, so
+// without it refreshPushSubscription would subscribe the device again on the next visit.
+const OFF_KEY = 'carlog.pushOff';
 
 // Standard VAPID key conversion: the server hands us a URL-safe base64 public key;
 // PushManager.subscribe wants it as a raw Uint8Array.
@@ -16,6 +21,17 @@ export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuf
 
 export function pushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined';
+}
+
+/** `needs_install`: iPhone Safari, where push works only from the Home Screen app. */
+export type PushState = 'on' | 'off' | 'blocked' | 'needs_install' | 'unsupported';
+
+export async function getPushState(): Promise<PushState> {
+  if (!pushSupported()) return isIOS() ? 'needs_install' : 'unsupported';
+  if (Notification.permission === 'denied') return 'blocked';
+  if (Notification.permission === 'default') return 'off';
+  const registration = await navigator.serviceWorker.getRegistration();
+  return (await registration?.pushManager.getSubscription()) ? 'on' : 'off';
 }
 
 function toSubscriptionJson(sub: PushSubscription): { endpoint: string; keys: { p256dh: string; auth: string } } {
@@ -40,14 +56,21 @@ export async function subscribeToPush(token: string, lang: AppLanguage): Promise
     userVisibleOnly: true,
     applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
   });
-  await savePushSubscription(token, toSubscriptionJson(subscription), lang);
+  try {
+    await savePushSubscription(token, toSubscriptionJson(subscription), lang);
+  } catch (err) {
+    // Unknown to the server, it would look switched on here and never receive anything.
+    await subscription.unsubscribe();
+    throw err;
+  }
+  localStorage.removeItem(OFF_KEY);
 }
 
 // Called once on auth (permission already granted from a prior subscribe) to keep the
 // server's copy of the subscription fresh — re-subscribing is a no-op if the browser's
 // existing subscription is still valid, and re-POSTs it so the row's TTL is refreshed.
 export async function refreshPushSubscription(token: string, lang: AppLanguage): Promise<void> {
-  if (!pushSupported() || Notification.permission !== 'granted') return;
+  if (!pushSupported() || Notification.permission !== 'granted' || localStorage.getItem(OFF_KEY) === '1') return;
   const registration = await navigator.serviceWorker.ready;
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription) {
@@ -65,7 +88,8 @@ export async function unsubscribeFromPush(token: string): Promise<void> {
   const registration = await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.getSubscription();
   if (!subscription) return;
-  const endpoint = subscription.endpoint;
+  // The server first: if that fails, the switch stays on and can be tried again.
+  await deletePushSubscription(token, subscription.endpoint);
+  localStorage.setItem(OFF_KEY, '1');
   await subscription.unsubscribe();
-  await deletePushSubscription(token, endpoint);
 }

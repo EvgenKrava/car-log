@@ -3,7 +3,7 @@ import {
   decideNotifications, evaluateCarConditions, type CarRepository, type NotifyCondition,
   type ReminderRepository,
 } from '@carlog/domain';
-import { notifyCopy } from './notify-copy';
+import { mileagePush, remindersPush, type PushPayload } from './notify-copy';
 import { runReminderEmails, type ReminderEmailDeps } from './reminder-email-worker';
 import type { PushSubscriptionRecord, PushSubscriptionRepository } from './push-subscription-repository';
 
@@ -46,7 +46,6 @@ const lastNotifiedChanged = (before: Record<string, string>, after: Record<strin
 // consistent snapshot of `lastNotified`, not per-car slices of it.
 async function processSubscription(deps: NotifyDeps, row: PushSubscriptionRecord, today: string): Promise<void> {
   const cars = await deps.cars.listByOwner(row.ownerId);
-  const carsById = new Map(cars.map((car) => [car.id, car] as const));
 
   const conditions: NotifyCondition[] = [];
   for (const car of cars) {
@@ -56,12 +55,19 @@ async function processSubscription(deps: NotifyDeps, row: PushSubscriptionRecord
 
   const { send, nextLastNotified } = decideNotifications(conditions, row.lastNotified, today);
 
+  // At most two pushes per car: the odometer, and one naming every reminder that fires.
+  const payloads: PushPayload[] = cars.flatMap((car) => {
+    const fired = send.filter((c) => c.carId === car.id);
+    const due = fired.filter((c) => c.type === 'reminder');
+    return [
+      ...fired.filter((c) => c.type === 'mileage').map((c) => mileagePush(c.daysStale, car, row.lang)),
+      ...(due.length ? [remindersPush(due, car, row.lang, today)] : []),
+    ];
+  });
+
   let gone = false;
-  for (const cond of send) {
-    const car = carsById.get(cond.carId);
-    if (!car) continue; // condition referenced a car that vanished between evaluation and send
-    const payload = JSON.stringify(notifyCopy(cond, car, row.lang));
-    const result = await deps.sender.send(row.subscription, payload);
+  for (const payload of payloads) {
+    const result = await deps.sender.send(row.subscription, JSON.stringify(payload));
     if (result === 'gone') {
       gone = true;
       break; // same endpoint for every send in this row — further attempts would just repeat 'gone'

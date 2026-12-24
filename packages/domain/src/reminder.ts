@@ -38,6 +38,17 @@ export function reminderStatus(
   return 'ok';
 }
 
+export type DueReminder = { reminder: Reminder; status: 'overdue' | 'due_soon' };
+
+/** What needs attention now, overdue first, then by date. */
+export function dueReminders(reminders: Reminder[], carMileage: number, today: string): DueReminder[] {
+  return reminders
+    .map((reminder) => ({ reminder, status: reminderStatus(reminder, carMileage, today) }))
+    .filter((d): d is DueReminder => d.status !== 'ok')
+    .sort((a, b) => Number(b.status === 'overdue') - Number(a.status === 'overdue')
+      || (a.reminder.dueDate ?? '9999-12-31').localeCompare(b.reminder.dueDate ?? '9999-12-31'));
+}
+
 // Calendar-month addition with month-end clamping (Jan 31 + 1mo → Feb 28).
 export function addMonthsClamped(dateISO: string, months: number): string {
   const parts = dateISO.split('-').map(Number);

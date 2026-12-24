@@ -1,13 +1,12 @@
 import type { Car } from '@carlog/contracts';
 import { daysBetween, NOTIFY_STALE_DAYS, type DueReminder } from '@carlog/domain';
 import type { Email } from './email-sender';
-import { carName, dateTargetBody, daysUntil, kmTargetBody, pick, type Lang } from './notify-copy';
+import { carName, pick, whenText, type Lang } from './notify-copy';
 
 export type CarSection = { car: Car; due: DueReminder[] };
 
 const T = {
   heading: { uk: 'Час подбати про авто', ru: 'Пора позаботиться о машине', en: 'Your car needs attention' },
-  today: { uk: 'Сьогодні', ru: 'Сегодня', en: 'Today' },
   open: { uk: 'Відкрити нагадування', ru: 'Открыть напоминания', en: 'Open reminders' },
   why: {
     uk: 'Ви отримали цей лист, бо ввімкнули нагадування на пошту в CarLog.',
@@ -28,17 +27,6 @@ const staleOdometer = (days: number, lang: Lang): string => pick(lang, {
 
 const escapeHtml = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-
-// A push has room for one target; a letter shows both when both are set.
-const whenText = ({ reminder }: DueReminder, car: Car, lang: Lang, today: string): string => {
-  const parts: string[] = [];
-  if (reminder.dueDate !== undefined) {
-    const days = daysUntil(today, reminder.dueDate);
-    parts.push(days === 0 ? pick(lang, T.today) : dateTargetBody(days, lang));
-  }
-  if (reminder.dueMileage !== undefined) parts.push(kmTargetBody(reminder.dueMileage - car.mileage, lang));
-  return parts.join(' · ');
-};
 
 /** The letter for one owner. `sections` holds only cars that have something due. */
 export function reminderEmail(sections: CarSection[], lang: Lang, today: string, webOrigin: string): Email {
