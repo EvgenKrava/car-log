@@ -6,7 +6,7 @@ import type { PushSubscription } from '@carlog/contracts';
 // One row per (owner, endpoint). `endpointHash` is a sha256 hex digest of the endpoint
 // URL (first 32 chars — API layer concern, computed with node:crypto in push-routes.ts;
 // domain/contracts stay crypto-free). `lastNotified` is the notify worker's dedupe
-// memory: `<carId>#<type>` -> ISO date of the last push sent for that condition.
+// memory: condition key (keyOf in packages/domain/src/notify.ts) -> ISO date of the last push sent for that condition.
 export type PushSubscriptionRecord = {
   ownerId: string;
   endpointHash: string;
@@ -62,7 +62,7 @@ export class DynamoPushSubscriptionRepository implements PushSubscriptionReposit
   }
 
   // v1: bounded Scan — reads broadly, does not scale; a GSI is the later fix.
-  // Cap the pages scanned so cost stays bounded; filter to subscription rows in code
+  // Cap the pages (1 MB each) so cost stays bounded, and say so when rows are left out; filter to subscription rows in code
   // (FilterExpression can't reference the SK key attribute).
   async listAll(): Promise<PushSubscriptionRecord[]> {
     const collected: PushSubscriptionRecord[] = [];
@@ -70,7 +70,7 @@ export class DynamoPushSubscriptionRepository implements PushSubscriptionReposit
     let pages = 0;
     do {
       const res = await this.client.send(new ScanCommand({
-        TableName: this.tableName, ExclusiveStartKey, Limit: 200,
+        TableName: this.tableName, ExclusiveStartKey,
       }));
       for (const item of res.Items ?? []) {
         if (String((item as Row).SK).startsWith(SK_PREFIX)) collected.push(toRecord(item));
@@ -78,6 +78,7 @@ export class DynamoPushSubscriptionRepository implements PushSubscriptionReposit
       ExclusiveStartKey = res.LastEvaluatedKey as Record<string, unknown> | undefined;
       pages += 1;
     } while (ExclusiveStartKey && pages < 10);
+    if (ExclusiveStartKey) console.error('push subscriptions: scan cap reached, some rows were not read');
     return collected;
   }
 

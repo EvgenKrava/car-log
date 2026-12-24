@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Reminder } from '@carlog/contracts';
-import { decideReminderEmail, dueReminders } from './reminder-email';
+import { dueReminders } from './reminder';
+import { decideReminderEmail } from './reminder-email';
 
 const reminder = (over: Partial<Reminder> = {}): Reminder => ({
   id: 'r1', carId: 'c1', ownerId: 'o1', title: 'Oil', category: 'oil_change',

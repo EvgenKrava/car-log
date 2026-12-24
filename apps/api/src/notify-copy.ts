@@ -1,5 +1,5 @@
 import type { Car } from '@carlog/contracts';
-import { nowIso, type NotifyCondition } from '@carlog/domain';
+import type { DueReminder } from '@carlog/domain';
 
 export type PushPayload = { title: string; body: string; url: string };
 
@@ -38,31 +38,31 @@ export const dateTargetBody = (n: number, lang: Lang): string => {
   return pick(lang, { uk: `За ${n} дн.`, ru: `Через ${n} дн.`, en: `In ${n} days` });
 };
 
-// When both targets are set, the km target drives the body (matches the anchor
-// convention: whichever target is closer/more urgent is what the user cares about; km
-// is preferred as the more actionable/precise of the two when both exist).
-const reminderBody = (nearest: { dueDate?: string; dueMileage?: number }, car: Car, lang: Lang, today: string): string => {
-  if (nearest.dueMileage !== undefined) return kmTargetBody(nearest.dueMileage - car.mileage, lang);
-  if (nearest.dueDate !== undefined) return dateTargetBody(daysUntil(today, nearest.dueDate), lang);
-  return ''; // unreachable: evaluateCarConditions never emits a reminders condition without a target
+/** Every target the reminder has: "In 5 days · 200 km overdue". */
+export const whenText = ({ reminder }: DueReminder, car: Car, lang: Lang, today: string): string => {
+  const parts: string[] = [];
+  if (reminder.dueDate !== undefined) {
+    const days = daysUntil(today, reminder.dueDate);
+    parts.push(days === 0 ? pick(lang, { uk: 'Сьогодні', ru: 'Сегодня', en: 'Today' }) : dateTargetBody(days, lang));
+  }
+  if (reminder.dueMileage !== undefined) parts.push(kmTargetBody(reminder.dueMileage - car.mileage, lang));
+  return parts.join(' · ');
 };
 
-// `today` defaults to the real current date — it's only needed for the reminders/date
-// variant (km needs no clock) and is exposed as an optional param purely so tests can
-// pin it instead of mocking the system clock.
-export function notifyCopy(cond: NotifyCondition, car: Car, lang: Lang, today: string = nowIso().slice(0, 10)): PushPayload {
-  if (cond.type === 'mileage') {
-    return {
-      title: `🚗 ${carName(car)}`,
-      body: mileageBody(cond.daysStale ?? 0, lang),
-      url: `/cars/${car.id}?odometer=1`,
-    };
-  }
+export const mileagePush = (daysStale: number, car: Car, lang: Lang): PushPayload => ({
+  title: `🚗 ${carName(car)}`,
+  body: mileageBody(daysStale, lang),
+  url: `/cars/${car.id}?odometer=1`,
+});
 
-  const nearest = cond.nearest;
-  return {
-    title: `🔧 ${nearest?.title ?? ''}`,
-    body: nearest ? reminderBody(nearest, car, lang, today) : '',
-    url: `/cars/${car.id}?tab=reminders`,
-  };
+// Push services cap a payload at about 4 KB, and phones show only a few lines anyway.
+const MAX_LISTED = 5;
+
+/** One push for everything that came up on a car today. `due` is not empty. */
+export function remindersPush(due: DueReminder[], car: Car, lang: Lang, today: string): PushPayload {
+  const url = `/cars/${car.id}?tab=reminders`;
+  if (due.length === 1) return { title: `🔧 ${due[0]!.reminder.title}`, body: whenText(due[0]!, car, lang, today), url };
+  const lines = due.slice(0, MAX_LISTED).map((d) => `${d.reminder.title}: ${whenText(d, car, lang, today)}`);
+  if (due.length > MAX_LISTED) lines.push('…');
+  return { title: `🔧 ${carName(car)}`, body: lines.join('\n'), url };
 }
