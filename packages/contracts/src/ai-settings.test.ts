@@ -32,6 +32,11 @@ describe('UpdateAiSettingsSchema', () => {
     expect(UpdateAiSettingsSchema.parse({ provider: 'anthropic', model: 'claude-haiku-5-5', anthropicApiKey: apiKey }).anthropicApiKey).toBe(apiKey);
     expect(UpdateAiSettingsSchema.parse({ provider: 'bedrock', model: 'claude-haiku-4-5', anthropicApiKey: null }).anthropicApiKey).toBeNull();
   });
+  it('offers Qwen on Bedrock only', () => {
+    expect(UpdateAiSettingsSchema.safeParse({ provider: 'bedrock', model: 'qwen3-vl' }).success).toBe(true);
+    expect(UpdateAiSettingsSchema.safeParse({ provider: 'anthropic', model: 'qwen3-vl' }).success).toBe(false);
+    expect(TestAiSettingsSchema.safeParse({ provider: 'anthropic', model: 'qwen3-vl' }).success).toBe(false);
+  });
   it('rejects an unknown provider or model', () => {
     expect(() => UpdateAiSettingsSchema.parse({ provider: 'openai', model: 'claude-haiku-5-5' })).toThrow();
     expect(() => UpdateAiSettingsSchema.parse({ provider: 'anthropic', model: 'claude-opus-5-5' })).toThrow();

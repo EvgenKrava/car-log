@@ -9,7 +9,7 @@ import CloudIcon from '@mui/icons-material/Cloud';
 import KeyIcon from '@mui/icons-material/Key';
 import MemoryIcon from '@mui/icons-material/Memory';
 import {
-  AnthropicApiKeySchema, type AiModel, type AiProvider, type AiSettings as AiSettingsView,
+  AnthropicApiKeySchema, PROVIDER_MODELS, isModelOffered, type AiModel, type AiProvider, type AiSettings as AiSettingsView,
 } from '@carlog/contracts';
 import { useAiSettings, useTestAiSettings, useUpdateAiSettings } from '../../queries';
 import { AppShell } from '../../components/ui/AppShell';
@@ -20,7 +20,6 @@ import { formatDate } from '../../i18n/format';
 import { GARAGE_PATH } from '../../lib/paths';
 
 const PROVIDERS: AiProvider[] = ['anthropic', 'bedrock'];
-const MODELS: AiModel[] = ['claude-haiku-5-5', 'claude-haiku-4-5'];
 
 function Section({ icon, title, hint, children }: { icon: ReactNode; title: string; hint: string; children: ReactNode }) {
   return (
@@ -70,6 +69,11 @@ function AiSettingsForm({ saved, onSaved }: { saved: AiSettingsView; onSaved: ()
   // Any edit makes the last test result stale.
   const edited = <T,>(set: (v: T) => void) => (v: T) => { set(v); test.reset(); update.reset(); };
 
+  const pickProvider = (next: AiProvider) => {
+    edited(setProvider)(next);
+    if (!isModelOffered(next, model)) setModel(PROVIDER_MODELS[next][0]);
+  };
+
   const save = () => {
     update.mutate(
       { provider, model, ...(keyChange !== undefined ? { anthropicApiKey: keyChange } : {}) },
@@ -88,7 +92,7 @@ function AiSettingsForm({ saved, onSaved }: { saved: AiSettingsView; onSaved: ()
       <Section icon={<CloudIcon sx={{ fontSize: 18 }} />} title={t('admin:aiProvider')} hint={t('admin:aiProviderHint')}>
         <ToggleButtonGroup
           exclusive fullWidth size="small" value={provider}
-          onChange={(_, v: AiProvider | null) => { if (v) edited(setProvider)(v); }}
+          onChange={(_, v: AiProvider | null) => { if (v) pickProvider(v); }}
           aria-label={t('admin:aiProvider')}
         >
           {PROVIDERS.map((p) => <ToggleButton key={p} value={p}>{t(`admin:aiProvider_${p}`)}</ToggleButton>)}
@@ -104,7 +108,7 @@ function AiSettingsForm({ saved, onSaved }: { saved: AiSettingsView; onSaved: ()
           onChange={(_, v: AiModel | null) => { if (v) edited(setModel)(v); }}
           aria-label={t('admin:aiModel')}
         >
-          {MODELS.map((m) => <ToggleButton key={m} value={m}>{t(`admin:aiModel_${m}`)}</ToggleButton>)}
+          {PROVIDER_MODELS[provider].map((m) => <ToggleButton key={m} value={m}>{t(`admin:aiModel_${m}`)}</ToggleButton>)}
         </ToggleButtonGroup>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
           {t(`admin:aiModelNote_${model}`)}

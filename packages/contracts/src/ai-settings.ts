@@ -1,20 +1,29 @@
 import { z } from 'zod';
 
 // Which backend serves the AI features (per-car chat, invoice scanning, text import).
-// 'bedrock' calls Claude in this AWS account through the Lambda's own role; 'anthropic'
+// 'bedrock' calls a model in this AWS account through the Lambda's own role; 'anthropic'
 // calls the Claude API directly with an admin-supplied Console API key.
 export const AiProviderSchema = z.enum(['bedrock', 'anthropic']);
 
 // Provider-neutral model ids. The API maps each to the provider's own model id.
-export const AiModelSchema = z.enum(['claude-haiku-5-5', 'claude-haiku-4-5']);
+export const AiModelSchema = z.enum(['qwen3-vl', 'claude-haiku-5-5', 'claude-haiku-4-5']);
+
+// The models each provider can serve: the Claude API has Claude models only.
+export const PROVIDER_MODELS = {
+  bedrock: ['qwen3-vl', 'claude-haiku-5-5', 'claude-haiku-4-5'],
+  anthropic: ['claude-haiku-5-5', 'claude-haiku-4-5'],
+} as const satisfies Record<z.infer<typeof AiProviderSchema>, readonly z.infer<typeof AiModelSchema>[]>;
+
+export const isModelOffered = (provider: AiProvider, model: AiModel): boolean =>
+  (PROVIDER_MODELS[provider] as readonly AiModel[]).includes(model);
 
 export type AiProvider = z.infer<typeof AiProviderSchema>;
 export type AiModel = z.infer<typeof AiModelSchema>;
 
-// In effect until an admin saves a choice — what production ran before the setting existed.
+// In effect until an admin saves a choice: the cheapest model that passed our own tests.
 export const DEFAULT_AI_SETTINGS: { provider: AiProvider; model: AiModel } = {
   provider: 'bedrock',
-  model: 'claude-haiku-4-5',
+  model: 'qwen3-vl',
 };
 
 // Validation codes the admin UI translates. A Claude Pro/Max subscription token
@@ -44,12 +53,14 @@ export const AiSettingsSchema = z.object({
   updatedAt: z.string().nullable(),
 });
 
+const MODEL_NOT_OFFERED = { message: 'This provider does not offer that model', path: ['model'] };
+
 export const UpdateAiSettingsSchema = z.object({
   provider: AiProviderSchema,
   model: AiModelSchema,
   // Omitted ⇒ keep the stored key; a string ⇒ replace it; null ⇒ remove it.
   anthropicApiKey: AnthropicApiKeySchema.nullable().optional(),
-});
+}).refine((s) => isModelOffered(s.provider, s.model), MODEL_NOT_OFFERED);
 
 // Tests a provider/model pair before (or after) saving it. Without a key, the Claude API
 // test uses the stored one.
@@ -57,7 +68,7 @@ export const TestAiSettingsSchema = z.object({
   provider: AiProviderSchema,
   model: AiModelSchema,
   anthropicApiKey: AnthropicApiKeySchema.optional(),
-});
+}).refine((s) => isModelOffered(s.provider, s.model), MODEL_NOT_OFFERED);
 
 export const AiTestErrorSchema = z.enum([
   'NO_KEY', // Claude API selected but no key given or stored

@@ -14,9 +14,9 @@ const member: AdminActor = { sub: 'user-sub', isAdmin: false };
 const KEY = `sk-ant-api03-${'k'.repeat(36)}WXYZ`;
 
 describe('getAiSettings', () => {
-  it('returns the default (Bedrock, Haiku 4.5, no key) before anything is saved', async () => {
+  it('returns the default (Bedrock, Qwen3 VL, no key) before anything is saved', async () => {
     expect(await getAiSettings(inMemoryAiSettingsDeps(), admin)).toEqual({
-      provider: 'bedrock', model: 'claude-haiku-4-5', anthropicKey: null, updatedAt: null,
+      provider: 'bedrock', model: 'qwen3-vl', anthropicKey: null, updatedAt: null,
     });
   });
   it('rejects a non-admin', async () => {

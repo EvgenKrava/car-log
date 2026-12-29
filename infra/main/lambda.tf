@@ -114,6 +114,7 @@ data "aws_iam_policy_document" "api" {
       "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-5-5",
       "arn:aws:bedrock:${var.region}:${local.account_id}:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0",
       "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+      "arn:aws:bedrock:${var.region}::foundation-model/qwen.qwen3-vl-235b-a22b",
     ]
   }
   statement {

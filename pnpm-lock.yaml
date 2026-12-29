@@ -40,6 +40,9 @@ importers:
       '@anthropic-ai/sdk':
         specifier: ^0.111.0
         version: 0.111.0(zod@3.25.76)
+      '@aws-sdk/client-bedrock-runtime':
+        specifier: ^3.900.0
+        version: 3.1086.0
       '@aws-sdk/client-cognito-identity-provider':
         specifier: ^3.716.0
         version: 3.1100.0

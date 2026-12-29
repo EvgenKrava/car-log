@@ -67,11 +67,17 @@ export async function updateAiSettings(
   return toAiSettingsView(next);
 }
 
+// AWS SDK errors (the Converse models) carry their HTTP status in `$metadata`.
+function awsStatus(err: unknown): number | undefined {
+  const meta = (err as { $metadata?: { httpStatusCode?: unknown } } | null)?.$metadata;
+  return typeof meta?.httpStatusCode === 'number' ? meta.httpStatusCode : undefined;
+}
+
 // Maps a provider error to what the admin can act on. The SDK's own message goes along
 // as detail (e.g. Bedrock's "not available for this account"); it never contains the key.
 function classify(err: unknown): { error: AiTestError; detail?: string } {
   const detail = err instanceof Error ? err.message.slice(0, 300) : undefined;
-  const status = err instanceof Anthropic.APIError ? err.status : undefined;
+  const status = err instanceof Anthropic.APIError ? err.status : awsStatus(err);
   const error: AiTestError =
     status === 401 ? 'AUTH'
       : status === 403 ? 'FORBIDDEN'
