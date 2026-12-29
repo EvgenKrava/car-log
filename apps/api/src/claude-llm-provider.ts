@@ -134,11 +134,15 @@ export function settleCosts(raw: unknown): unknown {
   if (!isObject(raw) || !Array.isArray(raw.events)) return raw;
   const { documentTotal, ...rest } = raw;
   const split = raw.events.length > 1;
+  // Some answers repeat the total inside the events instead.
+  const total = [documentTotal, ...objects(raw.events).map((e) => e.documentTotal)]
+    .find((v): v is number => isAmount(v) && v > 0);
   const events = raw.events.map((event: unknown) => {
     if (!isObject(event)) return event;
-    const cost = split || costOf(event) === 0 ? splitCost(event) : costOf(event);
+    const { documentTotal: _repeated, ...own } = event;
+    const cost = split ? splitCost(event) : (total ?? (costOf(event) || splitCost(event)));
     return {
-      ...event,
+      ...own,
       ...(cost > 0 ? { cost } : {}),
       ...(Array.isArray(event.works)
         ? {
@@ -151,9 +155,8 @@ export function settleCosts(raw: unknown): unknown {
   });
   const visit = objects(events);
   const oneVisit = split && new Set(visit.map((e) => e.date)).size === 1;
-  const missed = isAmount(documentTotal) && documentTotal > 0
-    && Math.abs(add(visit.map(costOf)) - documentTotal) >= 1;
-  return { ...rest, events: oneVisit && missed ? [mergeEvents(visit, documentTotal)] : events };
+  const missed = total !== undefined && Math.abs(add(visit.map(costOf)) - total) >= 1;
+  return { ...rest, events: oneVisit && missed ? [mergeEvents(visit, total)] : events };
 }
 
 // Shared extraction rules for both the text and the document (vision) paths. `source`

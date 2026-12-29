@@ -138,6 +138,21 @@ describe('settleCosts', () => {
     expect(costs({ events: [{ category: 'repair', works: [work('x', 0.1, 0.2)] }] })).toEqual([0.3]);
   });
 
+  it('gives a single event the total to pay, not the sum of its labor lines', () => {
+    expect(costs({ documentTotal: 10868, events: [
+      { category: 'repair', cost: 4050, works: [work('belt', 3200, 4650), work('pump', 850, 1390, 870), work('balancing', 480)] },
+    ] })).toEqual([10868]);
+  });
+
+  it('finds a total that the model repeated inside the events', () => {
+    const out = settleCosts({ events: [
+      { category: 'repair', documentTotal: 900, works: [work('a', 500)] },
+      { category: 'repair', documentTotal: 900, works: [work('b', 450)] },
+    ] });
+    expect(costs(out)).toEqual([900]);
+    expect(JSON.stringify(out)).not.toContain('documentTotal');
+  });
+
   it('leaves other shapes alone', () => {
     expect(settleCosts(null)).toBeNull();
     expect(settleCosts({ events: ['x', { category: 'repair', works: 'x' }] }))
