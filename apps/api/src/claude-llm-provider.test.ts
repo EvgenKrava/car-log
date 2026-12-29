@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import { CHAT_TOOLS, type CarChatContext } from '@carlog/domain';
-import { sumCostLines, ClaudeLlmProvider, type MessagesClient } from './claude-llm-provider';
+import { settleCosts, ClaudeLlmProvider, type MessagesClient } from './claude-llm-provider';
 import { MODEL_SPECS } from './ai-models';
 import { LlmUnavailableError } from './llm-errors';
 
@@ -94,65 +94,53 @@ describe('ClaudeLlmProvider', () => {
   });
 });
 
-describe('sumCostLines', () => {
-  it('adds up the copied lines when a document is split, whatever total the model gave', () => {
-    expect(sumCostLines({ events: [
-      { category: 'oil_change', costLines: [2100, 310, 500], cost: 2610 },
-      { category: 'brakes', costLines: [2450, 900], cost: 3350 },
-      { category: 'other', cost: 100 },
-    ] })).toEqual({ events: [
-      { category: 'oil_change', cost: 2910 },
-      { category: 'brakes', cost: 3350 },
-      { category: 'other', cost: 100 },
+describe('settleCosts', () => {
+  const work = (description: string, amount: number, ...parts: number[]) => ({
+    description, amount, parts: parts.map((p, i) => ({ name: `part ${i}`, quantity: 1, amount: p })),
+  });
+  const costs = (raw: unknown) => (settleCosts(raw) as { events: { cost?: number }[] }).events.map((e) => e.cost);
+
+  it('adds up the copied lines of a split document, whatever totals the model gave', () => {
+    const out = settleCosts({ documentTotal: 7220, events: [
+      { category: 'oil_change', cost: 2610, works: [work('oil', 500, 2100, 310)] },
+      { category: 'brakes', cost: 0, works: [work('pads', 900, 2450), work('fluid', 600, 360)] },
     ] });
+    expect(costs(out)).toEqual([2910, 4310]);
+    expect(JSON.stringify(out)).not.toMatch(/amount|documentTotal/);
+  });
+
+  it('makes one event with the printed total when the lines miss it', () => {
+    expect(settleCosts({ documentTotal: 7000, events: [
+      { date: '2026-11-14', category: 'oil_change', title: 'Oil', notes: 'a', works: [work('oil', 500)] },
+      { date: '2026-11-14', category: 'brakes', title: 'Pads', works: [work('pads', 900)] },
+    ] })).toEqual({ events: [{
+      date: '2026-11-14', category: 'repair', title: 'Oil, Pads', notes: 'a', cost: 7000,
+      works: [{ description: 'oil', parts: [] }, { description: 'pads', parts: [] }],
+    }] });
+  });
+
+  it('never merges visits of different days', () => {
+    expect(costs({ documentTotal: 9999, events: [
+      { date: '2026-11-14', category: 'other', cost: 100 },
+      { date: '2026-11-15', category: 'other', cost: 200 },
+    ] })).toEqual([100, 200]);
+  });
+
+  it('keeps the stated cost when some lines have no printed amount', () => {
+    expect(costs({ events: [
+      { category: 'oil_change', cost: 2300, works: [{ description: 'oil', parts: [{ name: 'filter', quantity: 1, amount: 300 }] }] },
+      { category: 'tires', cost: 1200, works: [{ description: 'tires' }] },
+    ] })).toEqual([2300, 1200]);
   });
 
   it('keeps the printed total of a single event and fills a missing one', () => {
-    expect(sumCostLines({ events: [{ category: 'repair', costLines: [10, 20], cost: 25 }] }))
-      .toEqual({ events: [{ category: 'repair', cost: 25 }] });
-    expect(sumCostLines({ events: [{ category: 'repair', costLines: [0.1, 0.2] }] }))
-      .toEqual({ events: [{ category: 'repair', cost: 0.3 }] });
+    expect(costs({ events: [{ category: 'repair', cost: 25, works: [work('x', 10, 20)] }] })).toEqual([25]);
+    expect(costs({ events: [{ category: 'repair', works: [work('x', 0.1, 0.2)] }] })).toEqual([0.3]);
   });
 
   it('leaves other shapes alone', () => {
-    expect(sumCostLines(null)).toBeNull();
-    expect(sumCostLines({ events: [{ category: 'repair', costLines: 'x', cost: 5 }] }))
-      .toEqual({ events: [{ category: 'repair', cost: 5 }] });
-  });
-});
-
-describe('extractEventsFromDocument totals', () => {
-  const reading = (...costs: number[]) => message({
-    stop_reason: 'tool_use',
-    content: [{
-      type: 'tool_use', id: 'tu_1', name: 'record_events', caller: { type: 'direct' },
-      input: { documentTotal: 7220, events: costs.map((cost) => ({ category: 'repair', cost })) },
-    } as Anthropic.ToolUseBlock],
-  });
-  const readDocument = async (...answers: (Anthropic.Message | Error)[]) => {
-    const create = vi.fn(async () => {
-      const next = answers.shift();
-      if (!next || next instanceof Error) throw next ?? new Error('no answer left');
-      return next;
-    });
-    const out = await new ClaudeLlmProvider({
-      client: { messages: { create } } as unknown as MessagesClient,
-      model: MODEL_SPECS.bedrock['claude-haiku-4-5'], label: 't',
-    }).extractEventsFromDocument('cGRm', 'application/pdf', { car: { make: 'VW', model: 'Golf' } });
-    const costs = (out as { events: { cost: number }[] }).events.map((e) => e.cost);
-    return { costs, calls: create.mock.calls.length };
-  };
-
-  it('reads once when the split events add up to the printed total', async () => {
-    expect(await readDocument(reading(2910, 4310))).toEqual({ costs: [2910, 4310], calls: 1 });
-  });
-
-  it('reads again when a line was dropped', async () => {
-    expect(await readDocument(reading(500, 3350), reading(2910, 4310))).toEqual({ costs: [2910, 4310], calls: 2 });
-  });
-
-  it('keeps the first reading when the second is no better or fails', async () => {
-    expect(await readDocument(reading(500, 3350), reading(1, 2))).toEqual({ costs: [500, 3350], calls: 2 });
-    expect(await readDocument(reading(500, 3350), new Error('throttled'))).toEqual({ costs: [500, 3350], calls: 2 });
+    expect(settleCosts(null)).toBeNull();
+    expect(settleCosts({ events: ['x', { category: 'repair', works: 'x' }] }))
+      .toEqual({ events: ['x', { category: 'repair', works: 'x' }] });
   });
 });

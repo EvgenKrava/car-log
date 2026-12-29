@@ -28,8 +28,6 @@ export type ClaudeLlmProviderOptions = {
 // mapping careful.
 const CHAT_EFFORT = 'low';
 const EXTRACT_EFFORT = 'medium';
-// A second reading must still fit into API Gateway's 30 s.
-const REREAD_WITHIN_MS = 12_000;
 
 
 // The tool schema mirrors the CandidateEvent shape so the model emits committable JSON.
@@ -41,7 +39,7 @@ const EXTRACT_TOOL = {
   input_schema: {
     type: 'object' as const,
     properties: {
-      documentTotal: { type: 'number', description: 'The grand total printed on the document (to pay). OMIT if none is printed.' },
+      documentTotal: { type: 'number', description: 'The final amount to pay printed on the document, not a subtotal for parts or labor. OMIT if none is printed.' },
       events: {
         type: 'array',
         items: {
@@ -49,11 +47,6 @@ const EXTRACT_TOOL = {
           properties: {
             date: { type: 'string', description: 'YYYY-MM-DD. OMIT entirely only if no date is stated AND it cannot be estimated from mileage or from the surrounding records — never use today.' },
             mileage: { type: 'integer', description: 'odometer reading in km. OMIT entirely if the source does not state it — do not put 0.' },
-            costLines: {
-              type: 'array',
-              items: { type: 'number' },
-              description: 'Every amount that belongs to this event, copied from the source line by line: its labor lines and its parts lines (the line total, not the unit price). A discount is negative. OMIT if the source gives only one total.',
-            },
             cost: { type: 'number', description: 'total cost, 0 if unknown' },
             currency: { type: 'string', description: 'ISO-ish code, default UAH' },
             category: { type: 'string', enum: ['oil_change', 'tires', 'brakes', 'inspection', 'repair', 'other'] },
@@ -66,6 +59,7 @@ const EXTRACT_TOOL = {
                 type: 'object',
                 properties: {
                   description: { type: 'string', description: 'The labor/service performed, e.g. "Caliper repair".' },
+                  amount: { type: 'number', description: 'Amount printed on this labor line, without its parts. OMIT if not printed.' },
                   parts: {
                     type: 'array',
                     description: 'Physical parts/materials used for this work (from the parts/Запчастини table).',
@@ -76,6 +70,7 @@ const EXTRACT_TOOL = {
                         brand: { type: 'string' },
                         partNumber: { type: 'string' },
                         quantity: { type: 'integer', description: 'Quantity, >= 1.' },
+                        amount: { type: 'number', description: 'Line total printed for this part (quantity x unit price). OMIT if not printed.' },
                         notes: { type: 'string' },
                       },
                       required: ['name', 'quantity'],
@@ -97,35 +92,68 @@ const EXTRACT_TOOL = {
   },
 };
 
-// Models copy printed amounts reliably but add them up wrong, so the sum is done here. A single
-// event keeps the total printed on the document. The helper field never leaves this adapter.
-export function sumCostLines(raw: unknown): unknown {
-  const events = raw && typeof raw === 'object' ? (raw as { events?: unknown }).events : undefined;
-  if (!Array.isArray(events)) return raw;
+type RawObject = Record<string, unknown>;
+const isObject = (v: unknown): v is RawObject => typeof v === 'object' && v !== null && !Array.isArray(v);
+const objects = (v: unknown): RawObject[] => (Array.isArray(v) ? v.filter(isObject) : []);
+const isAmount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const add = (amounts: number[]): number => Math.round(amounts.reduce((a, b) => a + b, 0) * 100) / 100;
+const costOf = (event: RawObject): number => (isAmount(event.cost) ? event.cost : 0);
+
+function withoutAmount(line: RawObject): RawObject {
+  const { amount: _amount, ...rest } = line;
+  return rest;
+}
+
+// The cost of one event of a split document: the sum of its lines when every line has a printed
+// amount. With a gap in the lines, the larger of the sum and the model's own figure.
+function splitCost(event: RawObject): number {
+  const lines = objects(event.works).flatMap((work) => [work, ...objects(work.parts)]);
+  const amounts = lines.map((line) => line.amount).filter(isAmount);
+  const sum = add(amounts);
+  return amounts.length > 0 && amounts.length === lines.length ? sum : Math.max(sum, costOf(event));
+}
+
+function mergeEvents(events: RawObject[], cost: number): RawObject {
+  const texts = (key: string) => events.map((e) => e[key]).filter((v) => typeof v === 'string' && v !== '');
+  const categories = new Set(events.map((e) => e.category));
+  const notes = [...new Set(texts('notes'))].join('\n');
   return {
-    ...(raw as object),
-    events: events.map((event: unknown) => {
-      if (!event || typeof event !== 'object' || !('costLines' in event)) return event;
-      const { costLines, ...rest } = event;
-      const lines = Array.isArray(costLines)
-        ? costLines.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
-        : [];
-      const sum = Math.round(lines.reduce((a, b) => a + b, 0) * 100) / 100;
-      const printed = 'cost' in rest && typeof rest.cost === 'number' && rest.cost > 0;
-      return sum > 0 && (events.length > 1 || !printed) ? { ...rest, cost: sum } : rest;
-    }),
+    ...events[0],
+    category: categories.size === 1 ? events[0]?.category : 'repair',
+    title: texts('title').join(', '),
+    ...(notes ? { notes } : {}),
+    works: events.flatMap((e) => objects(e.works)),
+    cost,
   };
 }
 
-// True when the document was split and its events do not add up to the printed total,
-// so a line was dropped or counted twice.
-export function missesTotal(raw: unknown): boolean {
-  if (!raw || typeof raw !== 'object') return false;
-  const { documentTotal, events } = raw as { documentTotal?: unknown; events?: unknown };
-  if (typeof documentTotal !== 'number' || documentTotal <= 0) return false;
-  if (!Array.isArray(events) || events.length < 2) return false;
-  const sum = events.reduce((a: number, e: { cost?: unknown } | null) => a + (typeof e?.cost === 'number' ? e.cost : 0), 0);
-  return Math.abs(sum - documentTotal) >= 1;
+// Models copy printed amounts well but add them up wrong, so the sums are done here. The helper
+// fields (documentTotal, amount) never leave this adapter. When the events of one visit still miss
+// the printed total, a line was misread: they become one event that carries the printed total.
+export function settleCosts(raw: unknown): unknown {
+  if (!isObject(raw) || !Array.isArray(raw.events)) return raw;
+  const { documentTotal, ...rest } = raw;
+  const split = raw.events.length > 1;
+  const events = raw.events.map((event: unknown) => {
+    if (!isObject(event)) return event;
+    const cost = split || costOf(event) === 0 ? splitCost(event) : costOf(event);
+    return {
+      ...event,
+      ...(cost > 0 ? { cost } : {}),
+      ...(Array.isArray(event.works)
+        ? {
+            works: event.works.map((work: unknown) => isObject(work)
+              ? { ...withoutAmount(work), ...(Array.isArray(work.parts) ? { parts: work.parts.map((p: unknown) => (isObject(p) ? withoutAmount(p) : p)) } : {}) }
+              : work),
+          }
+        : {}),
+    };
+  });
+  const visit = objects(events);
+  const oneVisit = split && new Set(visit.map((e) => e.date)).size === 1;
+  const missed = isAmount(documentTotal) && documentTotal > 0
+    && Math.abs(add(visit.map(costOf)) - documentTotal) >= 1;
+  return { ...rest, events: oneVisit && missed ? [mergeEvents(visit, documentTotal)] : events };
 }
 
 // Shared extraction rules for both the text and the document (vision) paths. `source`
@@ -144,8 +172,8 @@ function instructions(ctx: ExtractionContext, source: string): string {
     '- If a document has separate "parts" and "labor/works" tables, map the labor rows to works and',
     '  attach the parts rows to the most relevant work (or the single work if there is only one).',
     '',
-    '- When you split one document into several events, copy the amount of every labor line and every',
-    '  parts line into the costLines of the event it belongs to, each line exactly once.',
+    '- Copy the printed amount of every labor line into the `amount` of its work, and of every parts line',
+    '  into the `amount` of its part. List each line exactly once. Do not add amounts up yourself.',
     '',
     'FIELDS: use category "other" when unsure. OMIT any field the source does not state (mileage, cost,',
     'currency) rather than guessing.',
@@ -305,31 +333,23 @@ export class ClaudeLlmProvider implements LlmProvider {
     });
     // A refusal reads as shapeless output: the use-case retries once, then fails cleanly.
     if (this.refused('extraction', res)) return null;
-    return sumCostLines(toolUseInput(res));
+    return settleCosts(toolUseInput(res));
   }
 
   async extractEventsFromDocument(base64: string, mediaType: string, ctx: ExtractionContext): Promise<unknown> {
     // Vision: images use an image block; PDFs use a document block. Same record_events
     // tool + parse as the text path.
     const promptText = instructions(ctx, 'maintenance invoice/receipt document');
-    const read = async (): Promise<unknown> => {
-      const res = await this.create('vision extraction', {
-        model: this.model.id,
-        max_tokens: 16000,
-        ...this.effort(EXTRACT_EFFORT),
-        tools: [EXTRACT_TOOL],
-        tool_choice: { type: 'tool', name: 'record_events' },
-        messages: [{ role: 'user', content: [fileBlock(base64, mediaType), { type: 'text', text: promptText }] }],
-      });
-      if (this.refused('vision extraction', res)) return null;
-      return sumCostLines(toolUseInput(res));
-    };
-    const started = Date.now();
-    const first = await read();
-    if (!missesTotal(first) || Date.now() - started > REREAD_WITHIN_MS) return first;
-    // The first reading is usable (the owner reviews it), so a failed second one must not lose it.
-    const second = await read().catch(() => null);
-    return second === null || missesTotal(second) ? first : second;
+    const res = await this.create('vision extraction', {
+      model: this.model.id,
+      max_tokens: 16000,
+      ...this.effort(EXTRACT_EFFORT),
+      tools: [EXTRACT_TOOL],
+      tool_choice: { type: 'tool', name: 'record_events' },
+      messages: [{ role: 'user', content: [fileBlock(base64, mediaType), { type: 'text', text: promptText }] }],
+    });
+    if (this.refused('vision extraction', res)) return null;
+    return settleCosts(toolUseInput(res));
   }
 
   // One model call in the domain's chat tool loop. Maps the neutral transcript onto
