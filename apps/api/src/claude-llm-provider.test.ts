@@ -120,3 +120,39 @@ describe('sumCostLines', () => {
       .toEqual({ events: [{ category: 'repair', cost: 5 }] });
   });
 });
+
+describe('extractEventsFromDocument totals', () => {
+  const reading = (...costs: number[]) => message({
+    stop_reason: 'tool_use',
+    content: [{
+      type: 'tool_use', id: 'tu_1', name: 'record_events', caller: { type: 'direct' },
+      input: { documentTotal: 7220, events: costs.map((cost) => ({ category: 'repair', cost })) },
+    } as Anthropic.ToolUseBlock],
+  });
+  const readDocument = async (...answers: (Anthropic.Message | Error)[]) => {
+    const create = vi.fn(async () => {
+      const next = answers.shift();
+      if (!next || next instanceof Error) throw next ?? new Error('no answer left');
+      return next;
+    });
+    const out = await new ClaudeLlmProvider({
+      client: { messages: { create } } as unknown as MessagesClient,
+      model: MODEL_SPECS.bedrock['claude-haiku-4-5'], label: 't',
+    }).extractEventsFromDocument('cGRm', 'application/pdf', { car: { make: 'VW', model: 'Golf' } });
+    const costs = (out as { events: { cost: number }[] }).events.map((e) => e.cost);
+    return { costs, calls: create.mock.calls.length };
+  };
+
+  it('reads once when the split events add up to the printed total', async () => {
+    expect(await readDocument(reading(2910, 4310))).toEqual({ costs: [2910, 4310], calls: 1 });
+  });
+
+  it('reads again when a line was dropped', async () => {
+    expect(await readDocument(reading(500, 3350), reading(2910, 4310))).toEqual({ costs: [2910, 4310], calls: 2 });
+  });
+
+  it('keeps the first reading when the second is no better or fails', async () => {
+    expect(await readDocument(reading(500, 3350), reading(1, 2))).toEqual({ costs: [500, 3350], calls: 2 });
+    expect(await readDocument(reading(500, 3350), new Error('throttled'))).toEqual({ costs: [500, 3350], calls: 2 });
+  });
+});

@@ -28,6 +28,8 @@ export type ClaudeLlmProviderOptions = {
 // mapping careful.
 const CHAT_EFFORT = 'low';
 const EXTRACT_EFFORT = 'medium';
+// A second reading must still fit into API Gateway's 30 s.
+const REREAD_WITHIN_MS = 12_000;
 
 
 // The tool schema mirrors the CandidateEvent shape so the model emits committable JSON.
@@ -39,6 +41,7 @@ const EXTRACT_TOOL = {
   input_schema: {
     type: 'object' as const,
     properties: {
+      documentTotal: { type: 'number', description: 'The grand total printed on the document (to pay). OMIT if none is printed.' },
       events: {
         type: 'array',
         items: {
@@ -112,6 +115,17 @@ export function sumCostLines(raw: unknown): unknown {
       return sum > 0 && (events.length > 1 || !printed) ? { ...rest, cost: sum } : rest;
     }),
   };
+}
+
+// True when the document was split and its events do not add up to the printed total,
+// so a line was dropped or counted twice.
+export function missesTotal(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const { documentTotal, events } = raw as { documentTotal?: unknown; events?: unknown };
+  if (typeof documentTotal !== 'number' || documentTotal <= 0) return false;
+  if (!Array.isArray(events) || events.length < 2) return false;
+  const sum = events.reduce((a: number, e: { cost?: unknown } | null) => a + (typeof e?.cost === 'number' ? e.cost : 0), 0);
+  return Math.abs(sum - documentTotal) >= 1;
 }
 
 // Shared extraction rules for both the text and the document (vision) paths. `source`
@@ -298,16 +312,24 @@ export class ClaudeLlmProvider implements LlmProvider {
     // Vision: images use an image block; PDFs use a document block. Same record_events
     // tool + parse as the text path.
     const promptText = instructions(ctx, 'maintenance invoice/receipt document');
-    const res = await this.create('vision extraction', {
-      model: this.model.id,
-      max_tokens: 16000,
-      ...this.effort(EXTRACT_EFFORT),
-      tools: [EXTRACT_TOOL],
-      tool_choice: { type: 'tool', name: 'record_events' },
-      messages: [{ role: 'user', content: [fileBlock(base64, mediaType), { type: 'text', text: promptText }] }],
-    });
-    if (this.refused('vision extraction', res)) return null;
-    return sumCostLines(toolUseInput(res));
+    const read = async (): Promise<unknown> => {
+      const res = await this.create('vision extraction', {
+        model: this.model.id,
+        max_tokens: 16000,
+        ...this.effort(EXTRACT_EFFORT),
+        tools: [EXTRACT_TOOL],
+        tool_choice: { type: 'tool', name: 'record_events' },
+        messages: [{ role: 'user', content: [fileBlock(base64, mediaType), { type: 'text', text: promptText }] }],
+      });
+      if (this.refused('vision extraction', res)) return null;
+      return sumCostLines(toolUseInput(res));
+    };
+    const started = Date.now();
+    const first = await read();
+    if (!missesTotal(first) || Date.now() - started > REREAD_WITHIN_MS) return first;
+    // The first reading is usable (the owner reviews it), so a failed second one must not lose it.
+    const second = await read().catch(() => null);
+    return second === null || missesTotal(second) ? first : second;
   }
 
   // One model call in the domain's chat tool loop. Maps the neutral transcript onto
