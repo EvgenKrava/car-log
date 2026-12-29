@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import { CHAT_TOOLS, type CarChatContext } from '@carlog/domain';
-import { ClaudeLlmProvider, type MessagesClient } from './claude-llm-provider';
+import { sumCostLines, ClaudeLlmProvider, type MessagesClient } from './claude-llm-provider';
 import { MODEL_SPECS } from './ai-models';
 import { LlmUnavailableError } from './llm-errors';
 
@@ -91,5 +91,32 @@ describe('ClaudeLlmProvider', () => {
     const err = new Error('invalid x-api-key');
     const { client } = fakeClient(err);
     await expect(new ClaudeLlmProvider({ client, model: MODEL_SPECS.anthropic['claude-haiku-4-5'], label: 't' }).ping()).rejects.toBe(err);
+  });
+});
+
+describe('sumCostLines', () => {
+  it('adds up the copied lines when a document is split, whatever total the model gave', () => {
+    expect(sumCostLines({ events: [
+      { category: 'oil_change', costLines: [2100, 310, 500], cost: 2610 },
+      { category: 'brakes', costLines: [2450, 900], cost: 3350 },
+      { category: 'other', cost: 100 },
+    ] })).toEqual({ events: [
+      { category: 'oil_change', cost: 2910 },
+      { category: 'brakes', cost: 3350 },
+      { category: 'other', cost: 100 },
+    ] });
+  });
+
+  it('keeps the printed total of a single event and fills a missing one', () => {
+    expect(sumCostLines({ events: [{ category: 'repair', costLines: [10, 20], cost: 25 }] }))
+      .toEqual({ events: [{ category: 'repair', cost: 25 }] });
+    expect(sumCostLines({ events: [{ category: 'repair', costLines: [0.1, 0.2] }] }))
+      .toEqual({ events: [{ category: 'repair', cost: 0.3 }] });
+  });
+
+  it('leaves other shapes alone', () => {
+    expect(sumCostLines(null)).toBeNull();
+    expect(sumCostLines({ events: [{ category: 'repair', costLines: 'x', cost: 5 }] }))
+      .toEqual({ events: [{ category: 'repair', cost: 5 }] });
   });
 });

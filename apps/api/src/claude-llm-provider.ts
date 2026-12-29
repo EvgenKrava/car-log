@@ -46,6 +46,11 @@ const EXTRACT_TOOL = {
           properties: {
             date: { type: 'string', description: 'YYYY-MM-DD. OMIT entirely only if no date is stated AND it cannot be estimated from mileage or from the surrounding records — never use today.' },
             mileage: { type: 'integer', description: 'odometer reading in km. OMIT entirely if the source does not state it — do not put 0.' },
+            costLines: {
+              type: 'array',
+              items: { type: 'number' },
+              description: 'Every amount that belongs to this event, copied from the source line by line: its labor lines and its parts lines (the line total, not the unit price). A discount is negative. OMIT if the source gives only one total.',
+            },
             cost: { type: 'number', description: 'total cost, 0 if unknown' },
             currency: { type: 'string', description: 'ISO-ish code, default UAH' },
             category: { type: 'string', enum: ['oil_change', 'tires', 'brakes', 'inspection', 'repair', 'other'] },
@@ -89,6 +94,26 @@ const EXTRACT_TOOL = {
   },
 };
 
+// Models copy printed amounts reliably but add them up wrong, so the sum is done here. A single
+// event keeps the total printed on the document. The helper field never leaves this adapter.
+export function sumCostLines(raw: unknown): unknown {
+  const events = raw && typeof raw === 'object' ? (raw as { events?: unknown }).events : undefined;
+  if (!Array.isArray(events)) return raw;
+  return {
+    ...(raw as object),
+    events: events.map((event: unknown) => {
+      if (!event || typeof event !== 'object' || !('costLines' in event)) return event;
+      const { costLines, ...rest } = event;
+      const lines = Array.isArray(costLines)
+        ? costLines.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+        : [];
+      const sum = Math.round(lines.reduce((a, b) => a + b, 0) * 100) / 100;
+      const printed = 'cost' in rest && typeof rest.cost === 'number' && rest.cost > 0;
+      return sum > 0 && (events.length > 1 || !printed) ? { ...rest, cost: sum } : rest;
+    }),
+  };
+}
+
 // Shared extraction rules for both the text and the document (vision) paths. `source`
 // names what's being read ("text" / "document") for the closing instruction.
 function instructions(ctx: ExtractionContext, source: string): string {
@@ -105,8 +130,8 @@ function instructions(ctx: ExtractionContext, source: string): string {
     '- If a document has separate "parts" and "labor/works" tables, map the labor rows to works and',
     '  attach the parts rows to the most relevant work (or the single work if there is only one).',
     '',
-    '- When you split one document with a single total into several events, their costs must add up',
-    '  exactly to that total: each event = its labor lines + its parts lines.',
+    '- When you split one document into several events, copy the amount of every labor line and every',
+    '  parts line into the costLines of the event it belongs to, each line exactly once.',
     '',
     'FIELDS: use category "other" when unsure. OMIT any field the source does not state (mileage, cost,',
     'currency) rather than guessing.',
@@ -266,7 +291,7 @@ export class ClaudeLlmProvider implements LlmProvider {
     });
     // A refusal reads as shapeless output: the use-case retries once, then fails cleanly.
     if (this.refused('extraction', res)) return null;
-    return toolUseInput(res);
+    return sumCostLines(toolUseInput(res));
   }
 
   async extractEventsFromDocument(base64: string, mediaType: string, ctx: ExtractionContext): Promise<unknown> {
@@ -282,7 +307,7 @@ export class ClaudeLlmProvider implements LlmProvider {
       messages: [{ role: 'user', content: [fileBlock(base64, mediaType), { type: 'text', text: promptText }] }],
     });
     if (this.refused('vision extraction', res)) return null;
-    return toolUseInput(res);
+    return sumCostLines(toolUseInput(res));
   }
 
   // One model call in the domain's chat tool loop. Maps the neutral transcript onto
