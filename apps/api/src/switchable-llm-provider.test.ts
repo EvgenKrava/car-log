@@ -21,7 +21,7 @@ describe('LlmResolver', () => {
     advance(999);
     expect(await resolver.current()).toBe(first);
     expect(factory).toHaveBeenCalledOnce();
-    expect(factory).toHaveBeenCalledWith('bedrock', 'claude-haiku-4-5', null);
+    expect(factory).toHaveBeenCalledWith('bedrock', 'qwen3-vl', null);
   });
 
   it('picks up a changed setting after the TTL', async () => {
