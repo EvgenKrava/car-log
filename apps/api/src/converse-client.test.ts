@@ -58,6 +58,21 @@ describe('createConverseClient', () => {
     expect(input().system?.[0]?.text).toContain('record_events');
   });
 
+  it('hands over the text while the model writes it', async () => {
+    const stream = (async function* () {
+      yield { contentBlockDelta: { contentBlockIndex: 0, delta: { text: 'Записую ' } } };
+      yield { contentBlockDelta: { contentBlockIndex: 0, delta: { text: 'заміну.' } } };
+      yield { contentBlockStart: { contentBlockIndex: 1, start: { toolUse: { toolUseId: 'tu1', name: 'create_event' } } } };
+      yield { contentBlockDelta: { contentBlockIndex: 1, delta: { toolUse: { input: '{"cost":5}' } } } };
+      yield { messageStop: { stopReason: 'tool_use' } };
+    })();
+    const { llm } = setup({ $metadata: {}, stream } as unknown as ConverseCommandOutput);
+    const seen: string[] = [];
+    const res = await llm.chatTurn([{ role: 'user', content: 'hi' }], ctx, [], CHAT_TOOLS, 'auto', { onText: (t) => seen.push(t) });
+    expect(seen).toEqual(['Записую', 'Записую заміну.']);
+    expect(res).toMatchObject({ text: 'Записую заміну.', toolCalls: [{ id: 'tu1', name: 'create_event', input: { cost: 5 } }] });
+  });
+
   it('sends a PDF as pictures of its pages', async () => {
     const { llm, input } = setup(answer([{ toolUse: { toolUseId: 'x', name: 'record_events', input: { events: [] } } }], 'tool_use'));
     const pdf = pdfOf(2).toString('base64');

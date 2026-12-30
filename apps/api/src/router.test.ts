@@ -9,6 +9,7 @@ import { InMemoryLlmProvider } from './in-memory-llm-provider';
 import { InMemoryImportJobRepository } from './in-memory-import-job-repository';
 import { InMemoryReminderRepository } from './in-memory-reminder-repository';
 import { InMemoryChatSessionRepository } from './in-memory-chat-session-repository';
+import { inMemoryChatRuns } from './in-memory-chat-runs';
 import { InMemoryTranscribeProvider } from './in-memory-transcribe-provider';
 import { InMemoryPushSubscriptionRepository } from './in-memory-push-subscription-repository';
 import { InMemoryEmailSubscriptionRepository } from './in-memory-email-subscription-repository';
@@ -27,11 +28,13 @@ const storage: PhotoStorage = {
   copyObject: async () => {},
   deletePrefix: async () => 0,
 };
+let chat: ReturnType<typeof inMemoryChatRuns>;
 let enqueueSpy: ReturnType<typeof vi.fn>;
 const identity: IdentityDeleter = { deleteUser: vi.fn(async () => {}) };
-let deps: { cars: InMemoryCarRepository; storage: PhotoStorage; events: InMemoryEventRepository; proofs: InMemoryProofRepository; reminders: InMemoryReminderRepository; llm: InMemoryLlmProvider; sessions: InMemoryChatSessionRepository; transcriber: InMemoryTranscribeProvider; importJobs: InMemoryImportJobRepository; enqueueImport: ReturnType<typeof vi.fn>; loadScanBase64: (key: string) => Promise<string | null>; loadAppShell: () => Promise<string | null>; webOrigin: string; newId: () => string; identity: IdentityDeleter; pushSubs: InMemoryPushSubscriptionRepository; emailSubs: InMemoryEmailSubscriptionRepository; emailEnabled: boolean; verifiedEmail: (username: string) => Promise<string | null>; quota: InMemoryUsageQuota; userData: InMemoryUserDataRepository; aiSettings: AiSettingsDeps; claimLegacy: (sub: string, username: string) => Promise<number>; planLimits?: () => Promise<PlanLimits> };
+let deps: { cars: InMemoryCarRepository; storage: PhotoStorage; events: InMemoryEventRepository; proofs: InMemoryProofRepository; reminders: InMemoryReminderRepository; llm: InMemoryLlmProvider; sessions: InMemoryChatSessionRepository; runs: ReturnType<typeof inMemoryChatRuns>['runs']; transcriber: InMemoryTranscribeProvider; importJobs: InMemoryImportJobRepository; enqueueImport: ReturnType<typeof vi.fn>; loadScanBase64: (key: string) => Promise<string | null>; loadAppShell: () => Promise<string | null>; webOrigin: string; newId: () => string; identity: IdentityDeleter; pushSubs: InMemoryPushSubscriptionRepository; emailSubs: InMemoryEmailSubscriptionRepository; emailEnabled: boolean; verifiedEmail: (username: string) => Promise<string | null>; quota: InMemoryUsageQuota; userData: InMemoryUserDataRepository; aiSettings: AiSettingsDeps; claimLegacy: (sub: string, username: string) => Promise<number>; planLimits?: () => Promise<PlanLimits> };
 beforeEach(() => {
   cars = new InMemoryCarRepository();
+  chat = inMemoryChatRuns(() => ({ ...deps, loadS3Base64: deps.loadScanBase64 }));
   enqueueSpy = vi.fn().mockResolvedValue(undefined);
   deps = {
     cars, storage,
@@ -40,6 +43,7 @@ beforeEach(() => {
     reminders: new InMemoryReminderRepository(),
     llm: new InMemoryLlmProvider({ events: [{ date: '2024-01-15', mileage: 45000, cost: 1200, category: 'oil_change' }] }),
     sessions: new InMemoryChatSessionRepository(),
+    runs: chat.runs,
     transcriber: new InMemoryTranscribeProvider('stub'),
     importJobs: new InMemoryImportJobRepository(),
     enqueueImport: enqueueSpy,
@@ -586,13 +590,20 @@ describe('route', () => {
         ...base, method: 'POST', path: `/cars/${carId}/chat/sessions/${session.id}/messages`, ownerId: 'u1',
         pathParams: { id: carId, sid: session.id }, body: { content: 'When is my next service?' },
       });
-      expect(res.statusCode).toBe(200);
+      expect(res.statusCode).toBe(202);
       const b = JSON.parse(res.body);
-      expect(b.reply).toBe('stub chat reply');
-      expect(b.session.messages).toHaveLength(2);
-      expect(b.session.messages[0].role).toBe('user');
-      expect(b.session.messages[1].role).toBe('assistant');
+      expect(b.run.status).toBe('queued');
+      expect(b.session.messages).toHaveLength(1); // the question is saved before the answer exists
       expect(b.session.title).toBe('When is my next service?');
+
+      await chat.settled();
+      const at = { ...base, method: 'GET', ownerId: 'u1', pathParams: { id: carId, sid: session.id } };
+      const { run } = JSON.parse((await route(deps, { ...at, path: `/cars/${carId}/chat/sessions/${session.id}/run` })).body);
+      expect(run).toMatchObject({ status: 'done', text: 'stub chat reply' });
+      const { messages } = JSON.parse((await route(deps, { ...at, path: `/cars/${carId}/chat/sessions/${session.id}` })).body);
+      expect(messages.map((m: { role: string; content: string }) => [m.role, m.content])).toEqual([
+        ['user', 'When is my next service?'], ['assistant', 'stub chat reply'],
+      ]);
     });
 
     it('rejects a message that is empty with no attachments', async () => {

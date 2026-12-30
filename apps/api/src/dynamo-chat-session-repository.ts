@@ -49,6 +49,8 @@ export class DynamoChatSessionRepository implements ChatSessionRepository {
   async getById(ownerId: string, carId: string, sessionId: string): Promise<ChatSessionRecord | null> {
     const res = await this.client.send(new GetCommand({
       TableName: this.tableName, Key: { PK: pk(ownerId), SK: sk(carId, sessionId) },
+      // The background worker reads the question right after the route saved it.
+      ConsistentRead: true,
     }));
     return res.Item ? toSession(res.Item) : null;
   }

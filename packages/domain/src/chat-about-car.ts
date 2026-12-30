@@ -63,14 +63,24 @@ export function buildCarChatContext(car: Car, events: Event[], reminders: Remind
   };
 }
 
-// Loop bounds. API Gateway hard-caps the HTTP integration at 30s regardless of the
-// Lambda's own timeout, so the turn is bounded by wall-clock as well as round count.
+// Loop bounds. The turn runs in the background, so no HTTP timeout limits it; the clock keeps
+// the owner from waiting forever and leaves time for the final text before the run's deadline.
 export const MAX_MODEL_CALLS = 3;
-export const TURN_BUDGET_MS = 26_000;
-export const MIN_ROUND_BUDGET_MS = 8_000;
+export const TURN_BUDGET_MS = 80_000;
+export const MIN_ROUND_BUDGET_MS = 25_000;
 
 export type ChatTurnOutput = { reply: string; actions: ChatAction[] };
-export type ChatAboutCarDeps = { now?: () => number };
+// Follows a turn while it runs, so the owner sees it happen.
+export type ChatTurnObserver = {
+  // The whole reply so far.
+  onText?: (text: string) => void;
+  // The tool in use; null once the model writes again.
+  onStep?: (tool: string | null) => void;
+  // Actions just performed or proposed. The turn waits, so they are stored before it goes on.
+  onActions?: (actions: ChatAction[]) => Promise<void>;
+  signal?: AbortSignal;
+};
+export type ChatAboutCarDeps = { now?: () => number; observer?: ChatTurnObserver };
 
 const FALLBACK_REPLY = 'Sorry — I could not produce an answer from this car\'s records.';
 
@@ -117,6 +127,7 @@ export async function chatAboutCar(
     throw new Error('chat requires a non-empty history ending in a user message');
   }
   const now = deps.now ?? Date.now;
+  const { onText, onStep, onActions, signal } = deps.observer ?? {};
   const startedAt = now();
 
   // Preserve each stored message's real role: a stored assistant reply becomes an
@@ -141,7 +152,14 @@ export async function chatAboutCar(
     let result: ChatTurnResult;
     try {
       // Same attachments every round: the earlier rounds' prefix must stay unchanged.
-      result = await llm.chatTurn(transcript, context, attachments, CHAT_TOOLS, toolChoice);
+      result = await llm.chatTurn(transcript, context, attachments, CHAT_TOOLS, toolChoice, {
+        signal,
+        onText: onText && ((text) => {
+          if (text.trim() === '') return;
+          onStep?.(null);
+          onText(clampReply([...texts, text.trim()].join('\n\n')));
+        }),
+      });
     } catch (err) {
       // Nothing committed yet ⇒ let the provider error surface as the usual 503.
       if (actions.length === 0) throw err;
@@ -161,15 +179,17 @@ export async function chatAboutCar(
 
     // Execute this round's calls concurrently, then return ALL results in ONE entry:
     // splitting them across entries trains the model out of parallel tool use.
+    onStep?.(result.toolCalls[0]!.name);
     const outcomes = await Promise.all(result.toolCalls.map((call) => executor.execute(call)));
     const results: ChatToolResult[] = outcomes.map((outcome, i) => ({
       id: result.toolCalls[i]!.id,
       content: outcome.content,
       isError: outcome.isError,
     }));
-    for (const outcome of outcomes) {
-      if (outcome.action) actions.push(outcome.action);
-    }
+    const performed = outcomes.flatMap((outcome) => (outcome.action ? [outcome.action] : []));
+    const room = Math.max(0, MAX_TURN_ACTIONS - actions.length);
+    actions.push(...performed);
+    if (performed.length > 0) await onActions?.(performed.slice(0, room));
     transcript.push({ role: 'tool_results', results });
   }
 

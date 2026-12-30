@@ -49,7 +49,10 @@ POST /cars/{id}/chat/sessions
 GET  /cars/{id}/chat/sessions/{sid}
 PUT  /cars/{id}/chat/sessions/{sid}
 DELETE /cars/{id}/chat/sessions/{sid}
-POST /cars/{id}/chat/sessions/{sid}/messages
+POST /cars/{id}/chat/sessions/{sid}/messages  # 202 {run, session}: the answer is written in the background
+GET  /cars/{id}/chat/sessions/{sid}/run       # {run}: the answer so far (polled while the page is open)
+POST /cars/{id}/chat/sessions/{sid}/run/stop
+POST /cars/{id}/chat/sessions/{sid}/run/retry # a failed answer, once more
 POST /cars/{id}/chat/sessions/{sid}/actions/{aid}/confirm   # perform a proposed delete
 POST /cars/{id}/chat/sessions/{sid}/actions/{aid}/decline   # dismiss a proposed delete
 POST /cars/{id}/chat/attachments/presign

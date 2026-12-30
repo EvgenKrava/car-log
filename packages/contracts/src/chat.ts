@@ -81,13 +81,29 @@ export const ChatSessionSummarySchema = z.object({
 export const PostMessageRequestSchema = z.object({
   content: z.string().max(4000).default(''),
   attachments: z.array(AttachmentRefSchema).max(4).default([]),
+  // Chosen by the browser: the same question sent twice over a bad connection is asked once.
+  requestId: z.string().uuid().optional(),
 }).refine((r) => r.content.trim() !== '' || r.attachments.length > 0, {
   message: 'Provide a message or at least one attachment',
   path: ['content'],
 });
 
-export const PostMessageResponseSchema = z.object({
-  reply: z.string(),
+// The answer in the making. It is written in the background and read by polling; the shape is
+// AiRunView of @onlytools/ai-chat. The finished answer is a message of the session.
+export const ChatRunSchema = z.object({
+  id: z.string().min(1),
+  status: z.enum(['queued', 'running', 'done', 'stopped', 'failed']),
+  text: z.string(),
+  // The tool the assistant is using right now.
+  step: z.string().nullable(),
+  items: z.array(ChatActionSchema),
+  canRetry: z.boolean(),
+  startedAt: z.string().datetime(),
+});
+export const ChatRunResponseSchema = z.object({ run: ChatRunSchema.nullable() });
+export const StartedChatRunResponseSchema = z.object({ run: ChatRunSchema });
+
+export const PostMessageResponseSchema = StartedChatRunResponseSchema.extend({
   session: ChatSessionSchema,
 });
 
@@ -124,6 +140,9 @@ export type ChatSession = z.infer<typeof ChatSessionSchema>;
 export type ChatSessionSummary = z.infer<typeof ChatSessionSummarySchema>;
 export type PostMessageRequest = z.infer<typeof PostMessageRequestSchema>;
 export type PostMessageResponse = z.infer<typeof PostMessageResponseSchema>;
+export type ChatRun = z.infer<typeof ChatRunSchema>;
+export type ChatRunResponse = z.infer<typeof ChatRunResponseSchema>;
+export type StartedChatRunResponse = z.infer<typeof StartedChatRunResponseSchema>;
 export type RenameSessionRequest = z.infer<typeof RenameSessionRequestSchema>;
 export type ChatAttachmentPresignRequest = z.infer<typeof ChatAttachmentPresignRequestSchema>;
 export type ChatAttachmentPresignResponse = z.infer<typeof ChatAttachmentPresignResponseSchema>;

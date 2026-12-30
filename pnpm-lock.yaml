@@ -85,6 +85,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.3
         version: 1.32.3(zod@3.25.76)
+      '@onlytools/ai-chat':
+        specifier: github:EvgenKrava/only-tools-core#ai-chat-v1.0.0
+        version: https://codeload.github.com/EvgenKrava/only-tools-core/tar.gz/d98be9cd165f26ef05df033a37cee16208abf5ac(@aws-sdk/client-bedrock-runtime@3.1086.0)(@aws-sdk/lib-dynamodb@3.1085.0(@aws-sdk/client-dynamodb@3.1085.0))(react@18.3.1)
       jose:
         specifier: ^6
         version: 6.3.1
@@ -140,6 +143,9 @@ importers:
       '@mui/material':
         specifier: ^6.1.2
         version: 6.5.0(@emotion/react@11.14.0(@types/react@18.3.31)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.31)(react@18.3.1))(@types/react@18.3.31)(react@18.3.1))(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@onlytools/ai-chat':
+        specifier: github:EvgenKrava/only-tools-core#ai-chat-v1.0.0
+        version: https://codeload.github.com/EvgenKrava/only-tools-core/tar.gz/d98be9cd165f26ef05df033a37cee16208abf5ac(@aws-sdk/client-bedrock-runtime@3.1086.0)(@aws-sdk/lib-dynamodb@3.1085.0(@aws-sdk/client-dynamodb@3.1085.0))(react@18.3.1)
       '@tanstack/react-query':
         specifier: ^5.59.0
         version: 5.101.2(react@18.3.1)
@@ -1977,6 +1983,21 @@ packages:
   '@nodelib/fs.walk@1.2.8':
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
+
+  '@onlytools/ai-chat@https://codeload.github.com/EvgenKrava/only-tools-core/tar.gz/d98be9cd165f26ef05df033a37cee16208abf5ac':
+    resolution: {tarball: https://codeload.github.com/EvgenKrava/only-tools-core/tar.gz/d98be9cd165f26ef05df033a37cee16208abf5ac}
+    version: 1.0.0
+    peerDependencies:
+      '@aws-sdk/client-bedrock-runtime': ^3.900.0
+      '@aws-sdk/lib-dynamodb': ^3.658.0
+      react: '>=18'
+    peerDependenciesMeta:
+      '@aws-sdk/client-bedrock-runtime':
+        optional: true
+      '@aws-sdk/lib-dynamodb':
+        optional: true
+      react:
+        optional: true
 
   '@popperjs/core@2.11.8':
     resolution: {integrity: sha512-P1st0aksCrn9sGZhp8GMYwBnQsbvAWsZAX44oXNNvLHGqAOcoVxmjZiohstwQ7SqKnbR47akdNi+uleWD8+g6A==}
@@ -7224,6 +7245,12 @@ snapshots:
     dependencies:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.1
+
+  '@onlytools/ai-chat@https://codeload.github.com/EvgenKrava/only-tools-core/tar.gz/d98be9cd165f26ef05df033a37cee16208abf5ac(@aws-sdk/client-bedrock-runtime@3.1086.0)(@aws-sdk/lib-dynamodb@3.1085.0(@aws-sdk/client-dynamodb@3.1085.0))(react@18.3.1)':
+    optionalDependencies:
+      '@aws-sdk/client-bedrock-runtime': 3.1086.0
+      '@aws-sdk/lib-dynamodb': 3.1085.0(@aws-sdk/client-dynamodb@3.1085.0)
+      react: 18.3.1
 
   '@popperjs/core@2.11.8': {}
 

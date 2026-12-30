@@ -7,7 +7,6 @@
   "send": "Send",
   "attach": "Attach a photo or PDF",
   "attachTooMany": "You can attach up to {{max}} files.",
-  "thinking": "Thinking…",
   "error": "Couldn't get a reply. Please try again.",
   "disclaimer": "AI can make mistakes — verify important details.",
   "back": "Back",
@@ -35,5 +34,13 @@
   "voiceTranscribing": "Transcribing…",
   "voiceRetry": "Didn't catch that — retry",
   "voiceTooLong": "Recording is capped at 60 seconds",
-  "sessionActions": "Chat actions"
+  "sessionActions": "Chat actions",
+  "sending": "Sending…",
+  "busy": "Please wait, I am still answering the previous message.",
+  "sendError": "Couldn't send. Please try again.",
+  "stepReminder": "Updating reminders…",
+  "stepEvent": "Updating the history…",
+  "stepCar": "Updating the car…",
+  "stepSearch": "Searching the history…",
+  "stepSum": "Adding up the costs…"
 }

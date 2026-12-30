@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useAiRun } from '@onlytools/ai-chat/react';
 import { useAuth } from './auth';
-import type { CreateCarInput, CreateEventInput, CreateReminderInput, CompleteReminderInput, Event, CarExport, SetSharingInput, UpdateAiSettingsInput, TestAiSettingsInput } from '@carlog/contracts';
-import { createCar, deleteCar, getCar, listCars, updateCar, setCarSharing, getPublicCar, getEvents, createEvent, updateEvent, deleteEvent, listProofs, uploadProof, deleteProof, extractEvents, presignImportTxt, createImportJob, getImportJob, latestImportJob, deleteImportJob, uploadToS3, presignScan, extractFromScan, importCar, listChatSessions, createChatSession, getChatSession, renameChatSession, deleteChatSession, postChatMessage, resolveChatAction, uploadChatAttachment, transcribeAudio, getReminders, createReminder, updateReminder, deleteReminder, completeReminder, deleteMe, getAiSettings, updateAiSettings, testAiSettings, getEmailSubscription, saveEmailSubscription, deleteEmailSubscription } from './api-client';
+import type { ChatAction, CreateCarInput, CreateEventInput, CreateReminderInput, CompleteReminderInput, Event, CarExport, SetSharingInput, UpdateAiSettingsInput, TestAiSettingsInput } from '@carlog/contracts';
+import { createCar, deleteCar, getCar, listCars, updateCar, setCarSharing, getPublicCar, getEvents, createEvent, updateEvent, deleteEvent, listProofs, uploadProof, deleteProof, extractEvents, presignImportTxt, createImportJob, getImportJob, latestImportJob, deleteImportJob, uploadToS3, presignScan, extractFromScan, importCar, listChatSessions, createChatSession, getChatSession, renameChatSession, deleteChatSession, postChatMessage, getChatRun, stopChatRun, retryChatRun, resolveChatAction, uploadChatAttachment, transcribeAudio, getReminders, createReminder, updateReminder, deleteReminder, completeReminder, deleteMe, getAiSettings, updateAiSettings, testAiSettings, getEmailSubscription, saveEmailSubscription, deleteEmailSubscription } from './api-client';
 import type { Language } from './i18n/resolve-language';
 import { prepareScanFile } from './lib/prepare-scan';
 
@@ -292,24 +294,39 @@ export function useDeleteChatSession(carId: string) {
 export function usePostChatMessage(carId: string) {
   const { accessToken } = useAuth(); const token = accessToken ?? ''; const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ sid, content, files }: { sid: string; content: string; files: File[] }) => {
+    mutationFn: async ({ sid, content, files, requestId }: { sid: string; content: string; files: File[]; requestId: string }) => {
       const attachments = await Promise.all(files.map(async (f) => {
         const prepared = f.type.startsWith('image/') ? await prepareScanFile(f) : f;
         return uploadChatAttachment(token, carId, prepared);
       }));
-      return postChatMessage(token, carId, sid, { content, attachments });
+      return postChatMessage(token, carId, sid, { content, attachments, requestId });
     },
     onSuccess: (res, { sid }) => {
       qc.setQueryData(chatSessionKey(carId, sid), res.session);
-      void qc.invalidateQueries({ queryKey: chatSessionsKey(carId) });
-      // A turn may have created/updated events, reminders, or the car's odometer.
-      const changed = res.session.messages.at(-1)?.actions.some((a) => a.status === 'done') ?? false;
-      if (changed) {
-        invalidateEventsAndCar(qc, carId);
-        void qc.invalidateQueries({ queryKey: ['cars', carId, 'reminders'] });
-      }
+      void qc.invalidateQueries({ queryKey: chatSessionsKey(carId), exact: true });
     },
   });
+}
+
+// Follows the answer to the session's last question, also one asked before the page was opened.
+export function useChatRun(carId: string, sid: string) {
+  const { accessToken } = useAuth(); const token = accessToken ?? ''; const qc = useQueryClient();
+  const ai = useAiRun<ChatAction>({
+    channel: `${carId}#${sid}`,
+    load: () => getChatRun(token, carId, sid),
+    stop: () => stopChatRun(token, carId, sid),
+    retry: () => retryChatRun(token, carId, sid),
+    onFinished: () => {
+      void qc.invalidateQueries({ queryKey: chatSessionsKey(carId), exact: true });
+      return qc.refetchQueries({ queryKey: chatSessionKey(carId, sid) });
+    },
+  });
+  // The assistant may have changed events, reminders, or the car's odometer.
+  const changed = ai.run?.items.filter((a) => a.status === 'done').length ?? 0;
+  useEffect(() => {
+    if (changed > 0) invalidateEventsAndCar(qc, carId);
+  }, [changed, qc, carId]);
+  return ai;
 }
 
 // Transcribes one recorded clip (WAV bytes, never persisted). No cache to invalidate —

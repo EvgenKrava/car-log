@@ -7,6 +7,7 @@ import { SSMClient } from '@aws-sdk/client-ssm';
 import type {
   APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyResultV2, Context,
 } from 'aws-lambda';
+import { createAiRuns, DynamoRunStore, isAiJob, type AiJob } from '@onlytools/ai-chat/server';
 import { IMPORT_FILE_MAX, MAX_SCAN_SIZE } from '@carlog/contracts';
 import { DynamoCarRepository } from './dynamo-car-repository';
 import { DynamoEventRepository } from './dynamo-event-repository';
@@ -31,6 +32,8 @@ import { CognitoIdentity } from './cognito-identity';
 import { runImportJob, type ImportWorkPayload } from './import-worker';
 import { runNotifyJob, type NotifyWorkPayload } from './notify-worker';
 import { WebPushSender } from './push-sender';
+import { announceAnswer } from './answer-push';
+import { answerChat } from './chat-worker';
 import { route, type ApiEvent, type RouteDeps } from './router';
 import { MalformedBodyError, withErrorHandling } from './errors';
 import { parseGroups } from './admin-guard';
@@ -77,7 +80,8 @@ const userData = new DynamoUserDataRepository(tableName, client);
 const pushSender = new WebPushSender();
 const legacy = new LegacyClaim(tableName, client, s3, photosBucket, identity);
 
-const enqueueImport = async (payload: ImportWorkPayload): Promise<void> => {
+// Background work runs as a detached async invocation of this same function.
+const invokeSelf = async (payload: ImportWorkPayload | AiJob): Promise<void> => {
   await lambda.send(new InvokeCommand({
     FunctionName: process.env.AWS_LAMBDA_FUNCTION_NAME,
     InvocationType: 'Event',
@@ -120,6 +124,17 @@ const loadAppShell = async (): Promise<string | null> => {
   }
 };
 
+const sessions = new DynamoChatSessionRepository(tableName, client);
+const newId = () => crypto.randomUUID();
+const runs = createAiRuns({
+  store: new DynamoRunStore({
+    client, table: tableName, key: ({ owner, channel }) => ({ PK: `USER#${owner}`, SK: `AIRUN#${channel}` }),
+  }),
+  dispatch: invokeSelf,
+  onUnseen: (run) => announceAnswer({ subs: pushSubs, sender: pushSender }, run),
+});
+const answer = answerChat({ cars, events, reminders, sessions, llm, loadS3Base64: loadScanBase64, newId });
+
 const deps: RouteDeps = {
   cars,
   storage: new S3PhotoStorage(photosBucket, s3),
@@ -127,14 +142,15 @@ const deps: RouteDeps = {
   proofs: new DynamoProofRepository(tableName, client),
   reminders,
   llm,
-  sessions: new DynamoChatSessionRepository(tableName, client),
+  sessions,
+  runs,
   transcriber: new AwsTranscribeProvider(),
   importJobs,
-  enqueueImport,
+  enqueueImport: invokeSelf,
   loadScanBase64,
   loadAppShell,
   webOrigin: process.env.WEB_ORIGIN ?? '',
-  newId: () => crypto.randomUUID(),
+  newId,
   identity,
   pushSubs,
   emailSubs,
@@ -177,7 +193,7 @@ const isNotifyPayload = (e: unknown): e is NotifyWorkPayload =>
   typeof e === 'object' && e !== null && (e as { jobType?: unknown }).jobType === 'notify';
 
 export async function handler(
-  event: APIGatewayProxyEventV2WithJWTAuthorizer | ImportWorkPayload | NotifyWorkPayload,
+  event: APIGatewayProxyEventV2WithJWTAuthorizer | ImportWorkPayload | NotifyWorkPayload | AiJob,
   context: Context,
 ): Promise<APIGatewayProxyResultV2 | void> {
   // Detached worker invocation (async self-invoke) — no API Gateway envelope.
@@ -186,6 +202,12 @@ export async function handler(
       { jobs: importJobs, cars, events, llm, loadS3Text, remainingMs: () => context.getRemainingTimeInMillis() },
       event,
     );
+    return;
+  }
+
+  // Detached chat answer: written here whether or not the page that asked is still open.
+  if (isAiJob(event)) {
+    await runs.work(event, answer);
     return;
   }
 

@@ -1,6 +1,6 @@
 import type {
   LlmProvider, ExtractionContext, CarChatContext, ChatAttachment, ChatTurnEntry,
-  ChatTurnResult, ChatToolDefinition, ChatToolChoice,
+  ChatTurnResult, ChatToolDefinition, ChatToolChoice, ChatTurnLive,
 } from '@carlog/domain';
 import type { AiSettingsStore } from './ai-settings-store';
 import type { AnthropicKeyStore } from './anthropic-key-store';
@@ -87,7 +87,8 @@ export class SwitchableLlmProvider implements LlmProvider {
     attachments: ChatAttachment[],
     tools: ChatToolDefinition[],
     toolChoice: ChatToolChoice,
+    live?: ChatTurnLive,
   ): Promise<ChatTurnResult> {
-    return (await this.resolver.current()).chatTurn(transcript, context, attachments, tools, toolChoice);
+    return (await this.resolver.current()).chatTurn(transcript, context, attachments, tools, toolChoice, live);
   }
 }

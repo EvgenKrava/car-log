@@ -4,6 +4,7 @@ import { quotaKindFor } from './quota-gate';
 describe('quotaKindFor', () => {
   it.each([
     ['POST', '/cars/c1/chat/sessions/s1/messages', 'chat'],
+    ['POST', '/cars/c1/chat/sessions/s1/run/retry', 'chat'],
     ['POST', '/import/scan', 'scan'],
     ['POST', '/import/extract', 'extract'],
     ['POST', '/import/jobs', 'import'],
@@ -14,6 +15,8 @@ describe('quotaKindFor', () => {
 
   it.each([
     ['GET', '/cars/c1/chat/sessions/s1/messages'],
+    ['GET', '/cars/c1/chat/sessions/s1/run'],
+    ['POST', '/cars/c1/chat/sessions/s1/run/stop'],
     ['POST', '/import/scan/presign'],
     ['GET', '/import/jobs'],
     ['POST', '/cars/c1/chat/sessions'],
