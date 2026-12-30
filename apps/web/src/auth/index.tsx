@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { saveReturnPath } from '../lib/paths';
-import { Box, CircularProgress } from '@mui/material';
+import { Splash } from '../components/Splash';
 import { signInWithRedirect, signOut as awsSignOut, fetchAuthSession } from 'aws-amplify/auth';
 import { Hub } from 'aws-amplify/utils';
 import { configureAmplify } from './amplify';
@@ -166,7 +166,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (status === 'unauthenticated') return <Navigate to="/login" replace />;
   if (status === 'authenticated' && !hasAccess) return <NoAccess />;
   if (status === 'loading' || !ready) {
-    return <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '100vh' }}><CircularProgress /></Box>;
+    return <Splash />;
   }
   return <>{children}</>;
 }
