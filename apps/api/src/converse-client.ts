@@ -1,9 +1,9 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type {
-  BedrockRuntimeClient, ContentBlock, ConverseCommandOutput, Message, Tool, ToolConfiguration,
+  BedrockRuntimeClient, ContentBlock, Message, Tool, ToolConfiguration,
 } from '@aws-sdk/client-bedrock-runtime';
-import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
-import type { MessagesClient } from './claude-llm-provider';
+import { converse, type ConverseResult } from '@onlytools/ai-chat/server';
+import type { MessagesClient, StreamOptions } from './claude-llm-provider';
 import { pdfsAsImages } from './pdf-pages';
 
 // Bedrock serves the non-Claude models through its own Converse API. This client takes the
@@ -82,8 +82,8 @@ const STOP_REASONS: Record<string, Anthropic.StopReason> = {
 
 // Text and tool calls only: reasoning some models put first is dropped, so the blocks the
 // provider echoes back on the next round are ones Converse accepts from any model.
-function fromConverse(model: string, res: ConverseCommandOutput): Anthropic.Message {
-  const content = (res.output?.message?.content ?? []).flatMap((b): Anthropic.ContentBlock[] => {
+function fromConverse(model: string, res: ConverseResult): Anthropic.Message {
+  const content = res.content.flatMap((b): Anthropic.ContentBlock[] => {
     if (b.toolUse?.toolUseId && b.toolUse.name) {
       return [{
         type: 'tool_use', id: b.toolUse.toolUseId, name: b.toolUse.name, input: b.toolUse.input ?? {},
@@ -92,7 +92,7 @@ function fromConverse(model: string, res: ConverseCommandOutput): Anthropic.Mess
     return b.text?.trim() ? [{ type: 'text', text: b.text, citations: null }] : [];
   });
   return {
-    id: res.$metadata.requestId ?? 'converse', type: 'message', role: 'assistant', model, content,
+    id: res.requestId ?? 'converse', type: 'message', role: 'assistant', model, content,
     stop_reason: STOP_REASONS[res.stopReason ?? ''] ?? 'end_turn', stop_sequence: null,
     usage: { input_tokens: res.usage?.inputTokens ?? 0, output_tokens: res.usage?.outputTokens ?? 0 },
   } as Anthropic.Message;
@@ -101,18 +101,21 @@ function fromConverse(model: string, res: ConverseCommandOutput): Anthropic.Mess
 export type ConverseClientOptions = { aws: Pick<BedrockRuntimeClient, 'send'> };
 
 export function createConverseClient({ aws }: ConverseClientOptions): MessagesClient {
-  const create = async (request: CreateParams): Promise<Anthropic.Message> => {
+  const ask = async (request: CreateParams, options: Partial<StreamOptions>): Promise<Anthropic.Message> => {
     const params = await pdfsAsImages(request);
     const system = `${systemText(params.system)}${choiceNote(params.tool_choice)}`.trim();
     const toolConfig = toToolConfig(params.tools);
-    const res = await aws.send(new ConverseCommand({
+    const res = await converse(aws, {
       modelId: params.model,
       messages: params.messages.map(toConverseMessage),
       ...(system ? { system: [{ text: system }] } : {}),
       ...(toolConfig ? { toolConfig } : {}),
       inferenceConfig: { maxTokens: params.max_tokens, temperature: TEMPERATURE },
-    }));
+    }, options);
     return fromConverse(params.model, res);
   };
-  return { messages: { create: create as MessagesClient['messages']['create'] } };
+  const create = (params: CreateParams, options?: Anthropic.RequestOptions): Promise<Anthropic.Message> => (
+    ask(params, { signal: options?.signal ?? undefined })
+  );
+  return { messages: { create: create as MessagesClient['messages']['create'] }, streamText: ask };
 }

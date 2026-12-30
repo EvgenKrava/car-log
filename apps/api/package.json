@@ -11,6 +11,7 @@
     "copy-legacy": "tsx scripts/copy-legacy.ts"
   },
   "dependencies": {
+    "@onlytools/ai-chat": "github:EvgenKrava/only-tools-core#ai-chat-v1.0.0",
     "@anthropic-ai/bedrock-sdk": "^0.32.0",
     "@anthropic-ai/sdk": "^0.111.0",
     "@aws-sdk/client-bedrock-runtime": "^3.900.0",

@@ -51,6 +51,10 @@ export type ChatTurnResult = { text: string; toolCalls: ChatToolCall[]; raw: unk
 // still offering the same tools, so the request prefix stays identical across rounds.
 export type ChatToolChoice = 'auto' | 'none';
 
+// Lets a caller follow a model call while it runs. `onText` gets the whole text of this call
+// so far; `signal` ends the call early.
+export type ChatTurnLive = { onText?: (text: string) => void; signal?: AbortSignal };
+
 export interface LlmProvider {
   // Returns the model's raw structured output as unknown JSON. The extractEvents
   // use-case validates it against the contract schema — the provider is NOT
@@ -70,5 +74,6 @@ export interface LlmProvider {
     attachments: ChatAttachment[],
     tools: ChatToolDefinition[],
     toolChoice: ChatToolChoice,
+    live?: ChatTurnLive,
   ): Promise<ChatTurnResult>;
 }

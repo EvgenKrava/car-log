@@ -1,5 +1,6 @@
 import { localeOf } from '../i18n/format';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { AiStopButton, useStickToBottom } from '@onlytools/ai-chat/react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Alert, Box, Button, Chip, CircularProgress, Container, IconButton, Stack, TextField, Typography } from '@mui/material';
@@ -12,14 +13,16 @@ import { ChatBubbleSkeleton } from '../components/ui/skeletons';
 import { Reveal } from '../components/ui/Reveal';
 import { SoftBadge } from '../components/ui/SoftBadge';
 import { ChatBubble } from '../components/chat/ChatBubble';
+import { aiLocale, LiveAnswer } from '../components/chat/LiveAnswer';
 import { VoiceComposerButton } from '../components/chat/VoiceComposerButton';
 import { RecordingBar } from '../components/chat/RecordingBar';
 import { useSpeechRecognition } from '../lib/useSpeechRecognition';
 import { useVoiceRecorder } from '../lib/useVoiceRecorder';
 import { MAX_CLIP_SECONDS } from '../lib/wav-encode';
 import { holdGestureReducer, holdOutcome, micEffect, initialHoldState, HOLD_THRESHOLD_MS } from '../lib/hold-gesture';
-import { useChatSession, useCreateChatSession, usePostChatMessage, useResolveChatAction, useTranscribe } from '../queries';
+import { useChatRun, useChatSession, useCreateChatSession, usePostChatMessage, useResolveChatAction, useTranscribe } from '../queries';
 import { useQuotaMessage } from '../lib/use-quota-message';
+import { ApiError } from '../lib/api-error';
 
 // One voice-flow notice at a time, rendered in the alerts strip above the composer.
 // 'retry' carries the WAV that failed so its Retry action can re-post the exact same
@@ -38,6 +41,7 @@ export function ChatConversation() {
 
   const session = useChatSession(id, sid);
   const post = usePostChatMessage(id);
+  const ai = useChatRun(id, sid);
   const createSession = useCreateChatSession(id);
   const resolve = useResolveChatAction(id);
 
@@ -241,14 +245,19 @@ export function ChatConversation() {
     if (session.isError) backToList();
   }, [session.isError]);
 
-  const messages = session.data?.messages ?? [];
+  // The finished answer may reach the session a moment before the live one is done flowing in.
+  const all = session.data?.messages ?? [];
+  const last = all.at(-1);
+  const answered = ai.run !== null && last?.role === 'assistant' && last.createdAt > ai.run.startedAt;
+  const messages = answered ? all.slice(0, -1) : all;
   if (initialLoad.current?.sid !== sid && messages.length > 0) {
     initialLoad.current = { sid, count: messages.length };
   }
   const initialCount = initialLoad.current?.sid === sid ? initialLoad.current.count : 0;
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, pending, post.isPending]);
+  const toBottom = useStickToBottom(endRef, messages.length, pending, ai.text, ai.run);
+  const busy = post.isPending || ai.busy;
+  // The same question sent again after a lost connection keeps its id, so it is asked once.
+  const unsent = useRef<{ key: string; requestId: string } | null>(null);
 
   const onPickFiles = (fl: FileList | null) => {
     setAttachError(null);
@@ -261,15 +270,21 @@ export function ChatConversation() {
 
   const send = async () => {
     const text = input.trim();
-    if ((!text && files.length === 0) || post.isPending) return;
+    if ((!text && files.length === 0) || busy) return;
     if (speech.listening) speech.stop();
     const sentFiles = files;
     const rawInput = input;
+    const key = JSON.stringify([sid, text, sentFiles.map((f) => [f.name, f.size, f.lastModified])]);
+    if (unsent.current?.key !== key) unsent.current = { key, requestId: crypto.randomUUID() };
+    const { requestId } = unsent.current;
+    toBottom();
     setPending({ content: text, names: sentFiles.map((f) => f.name) });
     setInput('');
     setFiles([]);
     try {
-      await post.mutateAsync({ sid, content: text, files: sentFiles });
+      const { run } = await post.mutateAsync({ sid, content: text, files: sentFiles, requestId });
+      unsent.current = null;
+      ai.track(run);
     } catch {
       setInput(rawInput);
       setFiles(sentFiles);
@@ -277,6 +292,9 @@ export function ChatConversation() {
       setPending(null);
     }
   };
+
+  const postError = (err: unknown): string => quotaMessage(err)
+    ?? t(err instanceof ApiError && err.status === 409 ? 'chat:busy' : 'chat:sendError');
 
   const startNewChat = async () => {
     const s = await createSession.mutateAsync();
@@ -325,13 +343,13 @@ export function ChatConversation() {
           )}
           {post.isPending ? (
             <Stack direction="row" spacing={1} alignItems="center" sx={{ color: 'text.secondary', px: 0.5, mt: 1 }}>
-              <CircularProgress size={14} /><Typography variant="caption">{t('chat:thinking')}</Typography>
+              <CircularProgress size={14} /><Typography variant="caption">{t('chat:sending')}</Typography>
             </Stack>
-          ) : null}
+          ) : <LiveAnswer state={ai} />}
           <div ref={endRef} />
         </Box>
 
-        {post.isError ? <Alert severity="error" sx={{ mb: 1 }}>{quotaMessage(post.error) ?? t('chat:error')}</Alert> : null}
+        {post.isError ? <Alert severity="error" sx={{ mb: 1 }}>{postError(post.error)}</Alert> : null}
         {resolve.isError ? <Alert severity="error" sx={{ mb: 1 }}>{t('chat:actionError')}</Alert> : null}
         {attachError ? <Alert severity="warning" sx={{ mb: 1 }} onClose={() => setAttachError(null)}>{attachError}</Alert> : null}
         {speech.error ? (
@@ -402,7 +420,11 @@ export function ChatConversation() {
                 InputProps={{ readOnly: speech.listening }} />
             </>
           )}
-          <VoiceComposerButton
+          {ai.busy && recorder.state === 'idle' && !speech.listening ? (
+            <Box sx={(theme) => ({ '--ai-button': '46px', '--ai-accent': theme.palette.primary.main, '--ai-on-accent': theme.palette.primary.contrastText })}>
+              <AiStopButton key={ai.run?.id} onStop={ai.stop} locale={aiLocale(i18n.language)} />
+            </Box>
+          ) : <VoiceComposerButton
             recorderSupported={recorder.supported && !micDenied}
             recording={recorder.state !== 'idle'}
             transcribing={transcribe.isPending}
@@ -417,8 +439,8 @@ export function ChatConversation() {
             onSpeechStart={() => speech.start(voiceLang())}
             onSpeechStop={() => speech.stop()}
             canSend={Boolean(input.trim()) || files.length > 0}
-            sending={post.isPending}
-          />
+            sending={busy}
+          />}
         </Box>
         <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center', mt: 0.5 }}>{t('chat:disclaimer')}</Typography>
       </Container>

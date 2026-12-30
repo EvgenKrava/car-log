@@ -13,6 +13,7 @@
     "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
+    "@onlytools/ai-chat": "github:EvgenKrava/only-tools-core#ai-chat-v1.0.0",
     "@carlog/contracts": "workspace:*",
     "@emotion/react": "^11.13.3",
     "@emotion/styled": "^11.13.0",

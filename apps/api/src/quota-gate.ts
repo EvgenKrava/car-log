@@ -1,6 +1,6 @@
 import type { DailyQuotaKind } from '@carlog/domain';
 
-const CHAT_MESSAGES = /^\/cars\/[^/]+\/chat\/sessions\/[^/]+\/messages$/;
+const CHAT_MESSAGES = /^\/cars\/[^/]+\/chat\/sessions\/[^/]+\/(messages|run\/retry)$/;
 const TRANSCRIBE = /^\/cars\/[^/]+\/chat\/transcribe$/;
 
 // Which daily quota (if any) a request consumes. Only the metered operations — the

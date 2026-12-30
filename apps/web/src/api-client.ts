@@ -35,6 +35,9 @@ import {
   ChatSessionSchema,
   ChatSessionSummarySchema,
   PostMessageResponseSchema,
+  ChatRunResponseSchema,
+  StartedChatRunResponseSchema,
+  type ChatRun,
   ChatAttachmentPresignResponseSchema,
   TranscribeResponseSchema,
   type ChatSession,
@@ -185,9 +188,21 @@ export const deleteChatSession = (token: string, carId: string, sid: string): Pr
   request(token, `${chatBase(carId)}/sessions/${sid}`, ChatSessionSchema, { method: 'DELETE' }).then(() => undefined);
 
 export const postChatMessage = (
-  token: string, carId: string, sid: string, input: { content: string; attachments: AttachmentRef[] },
+  token: string, carId: string, sid: string, input: { content: string; attachments: AttachmentRef[]; requestId: string },
 ): Promise<PostMessageResponse> =>
   request(token, `${chatBase(carId)}/sessions/${sid}/messages`, PostMessageResponseSchema, { method: 'POST', body: JSON.stringify(input) });
+
+// The answer in the making; it is written in the background whether or not this page is open.
+const runPath = (carId: string, sid: string) => `${chatBase(carId)}/sessions/${sid}/run`;
+
+export const getChatRun = (token: string, carId: string, sid: string): Promise<ChatRun | null> =>
+  request(token, runPath(carId, sid), ChatRunResponseSchema).then((r) => r.run);
+
+export const stopChatRun = (token: string, carId: string, sid: string): Promise<void> =>
+  request(token, `${runPath(carId, sid)}/stop`, z.void(), { method: 'POST' });
+
+export const retryChatRun = (token: string, carId: string, sid: string): Promise<ChatRun> =>
+  request(token, `${runPath(carId, sid)}/retry`, StartedChatRunResponseSchema, { method: 'POST' }).then((r) => r.run);
 
 // Resolve a pending action (a proposed delete) the assistant attached to a message.
 // The server performs the delete and flips the action status, returning the new session.

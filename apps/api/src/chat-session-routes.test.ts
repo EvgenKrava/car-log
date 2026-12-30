@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
-import type { Car, ChatSession, ChatAction } from '@carlog/contracts';
+import { AiBusyError } from '@onlytools/ai-chat/server';
+import type { Car, ChatRun, ChatSession, ChatAction } from '@carlog/contracts';
 import type { ChatSessionRecord, LlmProvider, ChatTurnResult } from '@carlog/domain';
 import { LlmUnavailableError } from './llm-errors';
 import { InMemoryCarRepository } from './in-memory-car-repository';
@@ -9,6 +10,8 @@ import { InMemoryChatSessionRepository } from './in-memory-chat-session-reposito
 import { InMemoryProofRepository } from './in-memory-proof-repository';
 import { InMemoryLlmProvider } from './in-memory-llm-provider';
 import { handleChatRoute, type ChatDeps } from './chat-session-routes';
+import { inMemoryChatRuns } from './in-memory-chat-runs';
+import { toModelMessages, type ChatWorkerDeps } from './chat-worker';
 import type { ApiEvent } from './router';
 
 const OWNER = 'owner-1';
@@ -56,6 +59,8 @@ const makeNewId = (): () => string => {
 
 describe('chat action confirm/decline', () => {
   let deps: ChatDeps;
+  let worker: ChatWorkerDeps;
+  let chat: ReturnType<typeof inMemoryChatRuns>;
   let reminders: InMemoryReminderRepository;
   let sessions: InMemoryChatSessionRepository;
 
@@ -81,12 +86,16 @@ describe('chat action confirm/decline', () => {
       createdAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z',
     });
     sessions = new InMemoryChatSessionRepository();
+    const events = new InMemoryEventRepository();
+    const newId = makeNewId();
+    worker = { cars, events, reminders, sessions, llm: new InMemoryLlmProvider(null), loadS3Base64: async () => null, newId };
+    chat = inMemoryChatRuns(() => worker);
     deps = {
-      cars, events: new InMemoryEventRepository(), reminders, sessions,
-      proofs: new InMemoryProofRepository(), storage, llm: new InMemoryLlmProvider(null),
+      cars, events, reminders, sessions, runs: chat.runs,
+      proofs: new InMemoryProofRepository(), storage,
       // Counter-based: AID is seeded explicitly wherever a test needs a KNOWN id (the
       // pending action itself), never relied upon as newId's output — see makeNewId above.
-      loadS3Base64: async () => null, newId: makeNewId(),
+      newId,
     };
   });
 
@@ -148,162 +157,167 @@ describe('chat action confirm/decline', () => {
     expect(deleteSpy).not.toHaveBeenCalled();
   });
 
-  it('propagates a provider error as a rejection instead of swallowing it into a 200 (rethrow branch)', async () => {
-    // Finding 3: mutating `if (!(err instanceof ChatTurnInterruptedError)) throw err;` into a
-    // swallow-everything left all existing tests green. Pin the propagation: a provider
-    // outage with nothing yet committed must reject with the original error (which
-    // withErrorHandling upstream turns into the 503), not resolve to a 200 with an
-    // empty/blank assistant message. Also assert the session gained no messages.
-    const empty: ChatSessionRecord = {
-      id: SID, carId: CAR_ID, ownerId: OWNER, title: '', messages: [],
-      createdAt: '2026-08-04T10:00:00.000Z', updatedAt: '2026-08-04T10:00:00.000Z',
-    };
+  const empty: ChatSessionRecord = {
+    id: SID, carId: CAR_ID, ownerId: OWNER, title: '', messages: [],
+    createdAt: '2026-08-04T10:00:00.000Z', updatedAt: '2026-08-04T10:00:00.000Z',
+  };
+  const SESSION = `/cars/${CAR_ID}/chat/sessions/${SID}`;
+  const call = (path: string, method = 'POST', body: unknown = null) =>
+    handleChatRoute(deps, { ...post(path), method, body }, OWNER, CAR_ID);
+  const ask = (content: string, requestId?: string) => call(`${SESSION}/messages`, 'POST', { content, requestId });
+  const currentRun = async () => (JSON.parse((await call(`${SESSION}/run`, 'GET'))!.body) as { run: ChatRun | null }).run;
+  const stored = async () => (await sessions.getById(OWNER, CAR_ID, SID))!.messages;
+  const provider = (chatTurn: LlmProvider['chatTurn']): LlmProvider => ({
+    extractEvents: async () => null, extractEventsFromDocument: async () => null, chatTurn,
+  });
+  const gate = () => {
+    let open!: () => void;
+    const opened = new Promise<void>((resolve) => { open = resolve; });
+    return { open, opened };
+  };
+  const createReminder: ChatTurnResult = {
+    text: '', raw: { r: 1 },
+    toolCalls: [{ id: 'tu1', name: 'create_reminder', input: { title: 'From chat', category: 'other', dueMileage: 150000 } }],
+  };
+
+  it('keeps the question when the provider is down, and a retry answers it', async () => {
     await sessions.create(empty);
-    const unavailable = new LlmUnavailableError();
-    const failing: ChatDeps = { ...deps, llm: new InMemoryLlmProvider(null, unavailable) };
-    await expect(handleChatRoute(
-      failing,
-      { ...post(`/cars/${CAR_ID}/chat/sessions/${SID}/messages`), body: { content: 'hello' } },
-      OWNER, CAR_ID,
-    )).rejects.toBe(unavailable);
-    const stored = await sessions.getById(OWNER, CAR_ID, SID);
-    expect(stored!.messages).toHaveLength(0);
+    worker.llm = new InMemoryLlmProvider(null, new LlmUnavailableError());
+    expect((await ask('hello'))?.statusCode).toBe(202);
+    await chat.settled();
+    expect(await currentRun()).toMatchObject({ status: 'failed', canRetry: true });
+    expect((await stored()).map((m) => m.role)).toEqual(['user']); // no blank assistant message
+
+    worker.llm = new InMemoryLlmProvider(null);
+    expect((await call(`${SESSION}/run/retry`))?.statusCode).toBe(202);
+    await chat.settled();
+    expect((await stored()).map((m) => m.content)).toEqual(['hello', 'stub chat reply']);
+    expect((await call(`${SESSION}/run/retry`))?.statusCode).toBe(409); // nothing left to repeat
+  });
+
+  it('asks a question once when the browser sends it twice, and one question at a time', async () => {
+    await sessions.create(empty);
+    const { open, opened } = gate();
+    worker.llm = provider(async () => { await opened; return { text: 'ok', toolCalls: [], raw: {} }; });
+    const requestId = '12121212-1212-4212-8212-121212121212';
+    const first = JSON.parse((await ask('hello', requestId))!.body) as { run: ChatRun };
+    const again = JSON.parse((await ask('hello', requestId))!.body) as { run: ChatRun };
+    expect(again.run.id).toBe(first.run.id);
+    await expect(ask('and another')).rejects.toBeInstanceOf(AiBusyError);
+    open();
+    await chat.settled();
+    expect((await stored()).map((m) => m.content)).toEqual(['hello', 'ok']);
+  });
+
+  it('shows the text and the actions while the answer is being written', async () => {
+    await sessions.create(empty);
+    const { open, opened } = gate();
+    let round = 0;
+    worker.llm = provider(async (_t, _c, _a, _tools, _choice, live) => {
+      round += 1;
+      if (round === 1) return createReminder;
+      live?.onText?.('Нагадування');
+      await opened;
+      return { text: 'Нагадування створено.', toolCalls: [], raw: {} };
+    });
+    await ask('add a reminder');
+    await vi.waitFor(async () => expect(await currentRun()).toMatchObject({ status: 'running', text: 'Нагадування', step: null }));
+    expect((await currentRun())!.items).toMatchObject([{ kind: 'create_reminder', status: 'done' }]);
+    open();
+    await chat.settled();
+    expect((await stored()).at(-1)).toMatchObject({ content: 'Нагадування створено.', actions: [{ kind: 'create_reminder' }] });
+  });
+
+  it('a stop keeps what was written so far', async () => {
+    await sessions.create(empty);
+    worker.llm = provider((_t, _c, _a, _tools, _choice, live) => new Promise((_resolve, reject) => {
+      live?.onText?.('Половина відповіді');
+      live?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+    }));
+    await ask('a long story');
+    await vi.waitFor(async () => expect((await currentRun())?.text).toBe('Половина відповіді'));
+    expect((await call(`${SESSION}/run/stop`))?.statusCode).toBe(204);
+    await chat.settled();
+    expect((await currentRun())?.status).toBe('stopped');
+    expect((await stored()).map((m) => m.content)).toEqual(['a long story', 'Половина відповіді']);
+  });
+
+  it('deleting the session drops the answer in the making', async () => {
+    await sessions.create(empty);
+    const { open, opened } = gate();
+    worker.llm = provider(async () => { await opened; return { text: 'late', toolCalls: [], raw: {} }; });
+    await ask('hello');
+    expect((await call(SESSION, 'DELETE'))?.statusCode).toBe(204);
+    open();
+    await chat.settled();
+    expect(await sessions.getById(OWNER, CAR_ID, SID)).toBeNull();
+    expect(await currentRun()).toBeNull();
   });
 
   it('persists committed actions when the provider dies mid-turn', async () => {
     // Round 1 creates a reminder; round 2 throws. The turn must still be recorded.
-    const boom = new LlmUnavailableError();
-    let round = 0;
-    const flaky: LlmProvider = {
-      extractEvents: async () => null,
-      extractEventsFromDocument: async () => null,
-      chatTurn: async () => {
-        round += 1;
-        if (round === 1) {
-          return {
-            text: '', raw: { r: 1 },
-            toolCalls: [{
-              id: 'tu1', name: 'create_reminder',
-              input: { title: 'From chat', category: 'other', dueMileage: 150000 },
-            }],
-          };
-        }
-        throw boom;
-      },
-    };
-    const empty: ChatSessionRecord = {
-      id: SID, carId: CAR_ID, ownerId: OWNER, title: '', messages: [],
-      createdAt: '2026-08-04T10:00:00.000Z', updatedAt: '2026-08-04T10:00:00.000Z',
-    };
     await sessions.create(empty);
-    const res = await handleChatRoute(
-      { ...deps, llm: flaky },
-      { ...post(`/cars/${CAR_ID}/chat/sessions/${SID}/messages`), body: { content: 'add a reminder' } },
-      OWNER, CAR_ID,
-    );
-    expect(res?.statusCode).toBe(200);
-    const { session } = JSON.parse(res!.body) as { session: ChatSession };
-    const assistant = session.messages.at(-1)!;
-    expect(assistant.role).toBe('assistant');
-    expect(assistant.actions[0]!.kind).toBe('create_reminder');
-    expect(assistant.actions[0]!.status).toBe('done');
-    // The write really happened — it must not be silently lost behind a 503.
+    let round = 0;
+    worker.llm = provider(async () => {
+      round += 1;
+      if (round === 1) return createReminder;
+      throw new LlmUnavailableError();
+    });
+    await ask('add a reminder');
+    await chat.settled();
+    expect((await stored()).at(-1)).toMatchObject({
+      role: 'assistant', actions: [{ kind: 'create_reminder', status: 'done' }],
+    });
+    // The write really happened — it must not be silently lost.
     expect(await reminders.listByCar(OWNER, CAR_ID)).toHaveLength(2);
   });
 
-  it('a confirm that lands while a message turn is in flight is not overwritten by that turn\'s save (Finding 5)', async () => {
-    // The messages route calls the (slow) provider, then saves. If it saved off the
-    // session snapshot it read BEFORE that call, a confirm/decline landing during the call
-    // would be overwritten: the entity really got deleted, but the action snaps back to
-    // "pending" in the persisted record, and re-tapping Confirm then 404s (no double
-    // delete, but the status is wrong and visibly stuck). Orchestrate the race with a
-    // manually-resolved deferred: chatTurn doesn't resolve until the test has awaited the
-    // confirm call against the very same `deps`/`sessions`.
+  it('a confirm that lands while an answer is being written is not overwritten by it', async () => {
     await seedSession(pendingAction);
-    let releaseProvider!: () => void;
-    const gate = new Promise<void>((resolve) => { releaseProvider = resolve; });
-    const gated: LlmProvider = {
-      extractEvents: async () => null,
-      extractEventsFromDocument: async () => null,
-      chatTurn: async (): Promise<ChatTurnResult> => {
-        await gate;
-        return { text: 'Here is what I found.', toolCalls: [], raw: {} };
-      },
-    };
-
-    const messagePromise = handleChatRoute(
-      { ...deps, llm: gated },
-      { ...post(`/cars/${CAR_ID}/chat/sessions/${SID}/messages`), body: { content: 'how are things?' } },
-      OWNER, CAR_ID,
-    );
-
-    // The confirm lands and completes WHILE the message turn's provider call is still
-    // gated open.
-    const confirmRes = await handleChatRoute(
-      deps, post(`/cars/${CAR_ID}/chat/sessions/${SID}/actions/${AID}/confirm`), OWNER, CAR_ID,
-    );
-    expect(confirmRes?.statusCode).toBe(200);
+    const { open, opened } = gate();
+    worker.llm = provider(async () => { await opened; return { text: 'Here is what I found.', toolCalls: [], raw: {} }; });
+    await ask('how are things?');
+    expect((await call(`${SESSION}/actions/${AID}/confirm`))?.statusCode).toBe(200);
     expect(await reminders.getById(OWNER, CAR_ID, RID)).toBeNull(); // the delete really happened
+    open();
+    await chat.settled();
 
-    releaseProvider();
-    const messageRes = await messagePromise;
-    expect(messageRes?.statusCode).toBe(200);
-
-    const saved = await sessions.getById(OWNER, CAR_ID, SID);
-    // The confirm's status flip must have survived the message turn's save.
-    const confirmedAction = saved!.messages
-      .flatMap((m) => m.actions).find((a) => a.id === AID);
-    expect(confirmedAction?.status).toBe('done');
-    // And the new turn's user + assistant messages must also be present.
-    expect(saved!.messages.some((m) => m.role === 'user' && m.content === 'how are things?')).toBe(true);
-    expect(saved!.messages.some((m) => m.role === 'assistant' && m.content === 'Here is what I found.')).toBe(true);
+    const messages = await stored();
+    expect(messages.flatMap((m) => m.actions).find((a) => a.id === AID)?.status).toBe('done');
+    expect(messages.slice(-2).map((m) => m.content)).toEqual(['how are things?', 'Here is what I found.']);
   });
 
-  it('a full message turn that completes entirely inside a confirm\'s own round-trips is not clobbered by that confirm\'s save (Finding 5, reverse direction)', async () => {
-    // Mirror of the race above, in the other direction: the confirm route reads the
-    // session, then does its own network round-trips (getById + delete against the
-    // reminders repo) before it writes back. If an ENTIRE message turn (read -> provider
-    // -> re-read -> save) fits inside that window, the confirm's final save must not
-    // clobber the fresh turn with its own stale pre-delete snapshot. Gate `getById` on the
-    // reminders fake so the confirm route is suspended right after its first `loadSession()`
-    // but before it touches the entity; run a full message turn to completion while
-    // suspended; then release.
+  it('an answer saved inside a confirm\'s own round-trips is not overwritten by that confirm', async () => {
+    // Suspend the confirm right after its first session read, but before it touches the
+    // entity; let a whole turn finish meanwhile; then release it.
     await seedSession(pendingAction);
-
-    let releaseGetById!: () => void;
-    const gate = new Promise<void>((resolve) => { releaseGetById = resolve; });
+    const { open, opened } = gate();
     const originalGetById = reminders.getById.bind(reminders);
     vi.spyOn(reminders, 'getById').mockImplementation(async (...args) => {
-      await gate;
+      await opened;
       return originalGetById(...args);
     });
+    const confirming = call(`${SESSION}/actions/${AID}/confirm`);
+    await ask('how are things?');
+    await chat.settled();
+    open();
+    expect((await confirming)?.statusCode).toBe(200);
+    expect(await reminders.getById(OWNER, CAR_ID, RID)).toBeNull();
 
-    const confirmPromise = handleChatRoute(
-      deps, post(`/cars/${CAR_ID}/chat/sessions/${SID}/actions/${AID}/confirm`), OWNER, CAR_ID,
-    );
+    const messages = await stored();
+    expect(messages.flatMap((m) => m.actions).find((a) => a.id === AID)?.status).toBe('done');
+    expect(messages.slice(-2).map((m) => m.content)).toEqual(['how are things?', 'stub chat reply']);
+  });
+});
 
-    // The full message turn (InMemoryLlmProvider resolves immediately) runs to completion
-    // WHILE the confirm route is still suspended inside its reminders.getById call.
-    const messageRes = await handleChatRoute(
-      deps,
-      { ...post(`/cars/${CAR_ID}/chat/sessions/${SID}/messages`), body: { content: 'how are things?' } },
-      OWNER, CAR_ID,
-    );
-    expect(messageRes?.statusCode).toBe(200);
-
-    releaseGetById();
-    const confirmRes = await confirmPromise;
-    expect(confirmRes?.statusCode).toBe(200);
-    expect(await reminders.getById(OWNER, CAR_ID, RID)).toBeNull(); // the delete really happened
-
-    const saved = await sessions.getById(OWNER, CAR_ID, SID);
-    // The confirm's status flip must have survived.
-    const confirmedAction = saved!.messages
-      .flatMap((m) => m.actions).find((a) => a.id === AID);
-    expect(confirmedAction?.status).toBe('done');
-    // And the new turn's user + assistant messages must also be present — not dropped by
-    // the confirm's save.
-    expect(saved!.messages.some((m) => m.role === 'user' && m.content === 'how are things?')).toBe(true);
-    expect(saved!.messages.some((m) => m.role === 'assistant')).toBe(true);
+describe('toModelMessages', () => {
+  it('joins a question left without an answer to the next one', () => {
+    const at = { attachments: [], actions: [], createdAt: '2026-08-04T10:00:00.000Z' };
+    expect(toModelMessages([
+      { ...at, role: 'user', content: 'one' }, { ...at, role: 'user', content: 'two' },
+      { ...at, role: 'assistant', content: 'reply' }, { ...at, role: 'user', content: 'three' },
+    ])).toEqual([
+      { role: 'user', content: 'one\n\ntwo' }, { role: 'assistant', content: 'reply' }, { role: 'user', content: 'three' },
+    ]);
   });
 });

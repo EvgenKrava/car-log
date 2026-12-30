@@ -1,14 +1,33 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type {
   LlmProvider, ExtractionContext, CarChatContext, ChatAttachment,
-  ChatTurnEntry, ChatTurnResult, ChatToolDefinition, ChatToolChoice,
+  ChatTurnEntry, ChatTurnResult, ChatToolDefinition, ChatToolChoice, ChatTurnLive,
 } from '@carlog/domain';
 import { LlmUnavailableError } from './llm-errors';
 
 // The one part of an SDK client this adapter uses. `Anthropic` (Claude API) and
 // `AnthropicBedrock` (Amazon Bedrock) expose the same Messages API, so one adapter serves
-// both providers; `create` is all either needs.
-export type MessagesClient = { messages: Pick<Anthropic['messages'], 'create'> };
+// both providers. `streamText` does the same call as `create`, and hands over the text while the
+// model writes it; a client without it answers in one piece.
+export type StreamOptions = { onText: (text: string) => void; signal?: AbortSignal };
+export type MessagesClient = {
+  messages: Pick<Anthropic['messages'], 'create'>;
+  streamText?: (params: Anthropic.MessageCreateParamsNonStreaming, options: StreamOptions) => Promise<Anthropic.Message>;
+};
+
+// Adds streaming to an SDK client.
+export const withStreaming = (client: { messages: Pick<Anthropic['messages'], 'create' | 'stream'> }): MessagesClient => ({
+  messages: client.messages,
+  streamText: (params, { onText, signal }) => {
+    const stream = client.messages.stream(params, { signal });
+    // The snapshot is of the current block; earlier text blocks of the reply come before it.
+    stream.on('text', () => {
+      const content = stream.currentMessage?.content ?? [];
+      onText(content.map((c) => (c.type === 'text' ? c.text : '')).join(''));
+    });
+    return stream.finalMessage();
+  },
+});
 
 // The provider's own model id plus what the model accepts. `effort` is false for models
 // that reject output_config.effort (Claude Haiku 4.5 400s on it).
@@ -22,8 +41,8 @@ export type ClaudeLlmProviderOptions = {
 };
 
 // Claude Haiku 5.5 thinks adaptively by default; effort is the only depth control
-// (default `medium`). Chat runs at `low`: up to three calls must fit the ~26s turn
-// budget, and the replies are short. Extraction forces its tool call, which skips
+// (default `medium`). Chat runs at `low`: the owner is watching and the replies are
+// short. Extraction forces its tool call, which skips
 // thinking, so its effort only shapes the tool input — `medium` keeps the works/parts
 // mapping careful.
 const CHAT_EFFORT = 'low';
@@ -302,10 +321,17 @@ export class ClaudeLlmProvider implements LlmProvider {
     return true;
   }
 
-  private async create(where: string, params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
+  private async create(
+    where: string, params: Anthropic.MessageCreateParamsNonStreaming, live: ChatTurnLive = {},
+  ): Promise<Anthropic.Message> {
+    const { onText, signal } = live;
     try {
-      return await this.client.messages.create(params);
+      return onText && this.client.streamText
+        ? await this.client.streamText(params, { onText, signal })
+        : await this.client.messages.create(params, { signal });
     } catch (err) {
+      // Stopped by the owner or out of time: not the provider's failure.
+      if (signal?.aborted) throw err;
       // Log the error class + message for diagnosis (bad key, model not found, throttling…).
       const e = err as Error;
       console.error(`${this.label} ${where} failed`, e.name, e.message);
@@ -364,6 +390,7 @@ export class ClaudeLlmProvider implements LlmProvider {
     attachments: ChatAttachment[],
     tools: ChatToolDefinition[],
     toolChoice: ChatToolChoice,
+    live?: ChatTurnLive,
   ): Promise<ChatTurnResult> {
     // Attach the current turn's files to the LAST user entry as vision blocks, mirroring
     // extractEventsFromDocument. Earlier turns stay plain text — their analysis already
@@ -414,8 +441,7 @@ export class ClaudeLlmProvider implements LlmProvider {
     const res = await this.create('chat', {
       model: this.model.id,
       // Headroom above a short answer plus any tool_use blocks; thinking counts toward it
-      // too, which `low` effort keeps short — well inside the ~29s Lambda / 30s API
-      // Gateway cap across a multi-round tool turn.
+      // too, which `low` effort keeps short.
       max_tokens: 4096,
       ...this.effort(CHAT_EFFORT),
       system: chatSystem(context, new Date().toISOString().slice(0, 10)),
@@ -423,7 +449,7 @@ export class ClaudeLlmProvider implements LlmProvider {
       // 'none' — dropping `tools` would invalidate the echoed thinking blocks.
       ...(sdkTools.length > 0 ? { tools: sdkTools, tool_choice: { type: toolChoice } } : {}),
       messages,
-    });
+    }, live);
 
     // A declined round ends the loop with no text; the use-case falls back to its
     // canned reply (or the summaries of actions already taken this turn).

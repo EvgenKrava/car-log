@@ -22,6 +22,8 @@ export interface PushSubscriptionRepository {
   // when one exists for the same (ownerId, endpointHash) key.
   upsert(rec: PushSubscriptionRecord): Promise<void>;
   listAll(): Promise<PushSubscriptionRecord[]>;
+  /** The owner's live subscriptions, one per device. */
+  listByOwner(ownerId: string): Promise<PushSubscriptionRecord[]>;
   /** Whether the owner has at least one live push subscription (any device). */
   hasAny(ownerId: string): Promise<boolean>;
   delete(ownerId: string, endpointHash: string): Promise<void>;
@@ -83,14 +85,18 @@ export class DynamoPushSubscriptionRepository implements PushSubscriptionReposit
   }
 
   // DynamoDB removes expired rows up to a few days late, so the TTL is checked here too.
-  async hasAny(ownerId: string): Promise<boolean> {
+  async listByOwner(ownerId: string): Promise<PushSubscriptionRecord[]> {
     const res = await this.client.send(new QueryCommand({
       TableName: this.tableName,
       KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
       ExpressionAttributeValues: { ':pk': pk(ownerId), ':sk': SK_PREFIX },
     }));
     const now = Date.now() / 1000;
-    return (res.Items ?? []).some((item) => (item as Row).ttl > now);
+    return (res.Items ?? []).filter((item) => (item as Row).ttl > now).map(toRecord);
+  }
+
+  async hasAny(ownerId: string): Promise<boolean> {
+    return (await this.listByOwner(ownerId)).length > 0;
   }
 
   async delete(ownerId: string, endpointHash: string): Promise<void> {

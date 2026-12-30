@@ -3,7 +3,7 @@ import { CarNotFoundError, createCar, nowIso, consumeQuota, assertCanAddCar, con
 import { ok, withErrorHandling, type ApiResult } from './errors';
 import { handleEventRoute } from './event-routes';
 import { handleReminderRoute } from './reminder-routes';
-import { handleChatRoute } from './chat-session-routes';
+import { handleChatRoute, type ChatDeps } from './chat-session-routes';
 import { handleTranscribeRoute } from './transcribe-route';
 import type { TranscribeProvider } from './transcribe-provider';
 import { handleImportRoute } from './llm-routes';
@@ -39,6 +39,7 @@ export type RouteDeps = EmailDeps & {
   cars: CarRepository; storage: PhotoStorage;
   events: EventRepository; proofs: ProofRepository; reminders: ReminderRepository; llm: LlmProvider;
   sessions: ChatSessionRepository;
+  runs: ChatDeps['runs'];
   transcriber: TranscribeProvider;
   importJobs: ImportJobRepository;
   enqueueImport: (p: ImportWorkPayload) => Promise<void>;
@@ -162,8 +163,7 @@ export function route(deps: RouteDeps, event: ApiEvent): Promise<ApiResult> {
       const result = await handleChatRoute(
         {
           cars: deps.cars, events: deps.events, reminders: deps.reminders, sessions: deps.sessions,
-          proofs: deps.proofs,
-          storage: deps.storage, llm: deps.llm, loadS3Base64: deps.loadScanBase64, newId: deps.newId,
+          proofs: deps.proofs, storage: deps.storage, runs: deps.runs, newId: deps.newId,
         },
         event, ownerId, id,
       );

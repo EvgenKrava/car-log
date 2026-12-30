@@ -231,10 +231,10 @@ describe('chatAboutCar', () => {
 
   it('forces the final text round early when the clock budget runs low', async () => {
     // now() is read once for startedAt, then once per round. Round 0 has the full budget;
-    // by round 1 only TURN_BUDGET_MS - 20000 = 6s remains, under MIN_ROUND_BUDGET_MS.
-    const clock = [0, 0, 20_000];
-    expect(TURN_BUDGET_MS - 20_000).toBeLessThan(MIN_ROUND_BUDGET_MS);
-    const now = () => clock.shift() ?? 20_000;
+    // by round 1 less than MIN_ROUND_BUDGET_MS remains.
+    const late = TURN_BUDGET_MS - MIN_ROUND_BUDGET_MS + 1;
+    const clock = [0, 0, late];
+    const now = () => clock.shift() ?? late;
     const { llm, offered } = scripted([call('t1', 'create_reminder'), text('Ran out of time, here is what I know.')]);
     const out = await chatAboutCar(userTurn, llm, ctx, executor({ content: 'ok', isError: false }), [], { now });
     expect(out.reply).toBe('Ran out of time, here is what I know.');

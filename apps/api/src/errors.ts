@@ -1,4 +1,5 @@
 import { ZodError } from 'zod';
+import { AiBusyError } from '@onlytools/ai-chat/server';
 import { CarNotFoundError, CapExceededError, EventNotFoundError, ProofNotFoundError, ReminderNotFoundError, ExtractionFailedError, QuotaExceededError, PlanLimitError } from '@carlog/domain';
 import { LlmUnavailableError } from './llm-errors';
 import { TranscribeUnavailableError } from './transcribe-errors';
@@ -30,6 +31,9 @@ export async function withErrorHandling(fn: () => Promise<ApiResult>): Promise<A
     }
     if (err instanceof CarNotFoundError) {
       return { statusCode: 404, headers: HEADERS, body: JSON.stringify({ error: 'NotFound', message: err.message }) };
+    }
+    if (err instanceof AiBusyError) {
+      return { statusCode: 409, headers: HEADERS, body: JSON.stringify({ error: 'ChatBusy', message: err.message }) };
     }
     if (err instanceof CapExceededError) {
       return { statusCode: 409, headers: HEADERS, body: JSON.stringify({ error: 'CapExceeded', message: err.message }) };

@@ -56,6 +56,16 @@ const md = {
   ),
 };
 
+export const ChatMarkdown = ({ children }: { children: string }) => (
+  <Markdown remarkPlugins={[remarkGfm]} components={md}>{children}</Markdown>
+);
+
+// The live answer looks like the finished message it turns into.
+export const assistantBubble = {
+  maxWidth: { xs: '94%', sm: '85%' }, width: 'fit-content', px: 1.75, py: 1.25, bgcolor: 'background.paper',
+  borderRadius: '20px', borderBottomLeftRadius: 6, overflowWrap: 'anywhere',
+} as const;
+
 function AttachmentView({ a }: { a: ChatAttachmentView }) {
   if (a.contentType === 'application/pdf') {
     return (
@@ -89,12 +99,9 @@ export const ChatBubble = memo(function ChatBubble({ role, content, attachments,
   // Assistant: markdown on a surface bubble that may use the full width (tables, lists).
   if (role === 'assistant') {
     return (
-      <Box sx={{
-        maxWidth: { xs: '94%', sm: '85%' }, width: 'fit-content', px: 1.75, py: 1.25, bgcolor: 'background.paper',
-        borderRadius: '20px', borderBottomLeftRadius: 6, overflowWrap: 'anywhere',
-      }}>
+      <Box sx={assistantBubble}>
         {attachmentStack}
-        {content ? <Markdown remarkPlugins={[remarkGfm]} components={md}>{content}</Markdown> : null}
+        {content ? <ChatMarkdown>{content}</ChatMarkdown> : null}
         {actions.length > 0 && onResolveAction ? (
           <ChatActions actions={actions} onResolve={onResolveAction} busy={resolving ?? false} />
         ) : null}
