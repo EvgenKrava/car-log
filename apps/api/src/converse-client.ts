@@ -4,6 +4,7 @@ import type {
 } from '@aws-sdk/client-bedrock-runtime';
 import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import type { MessagesClient } from './claude-llm-provider';
+import { pdfsAsImages } from './pdf-pages';
 
 // Bedrock serves the non-Claude models through its own Converse API. This client takes the
 // Messages API requests ClaudeLlmProvider already builds and translates them both ways, so
@@ -97,21 +98,11 @@ function fromConverse(model: string, res: ConverseCommandOutput): Anthropic.Mess
   } as Anthropic.Message;
 }
 
-const hasDocument = (params: CreateParams): boolean =>
-  params.messages.some((m) => typeof m.content !== 'string' && m.content.some((b) => b.type === 'document'));
+export type ConverseClientOptions = { aws: Pick<BedrockRuntimeClient, 'send'> };
 
-export type ConverseClientOptions = {
-  aws: Pick<BedrockRuntimeClient, 'send'>;
-  // Takes the requests that carry a PDF, which the model behind `aws` cannot read. Every
-  // round of a turn carries the same files, so a whole turn stays on one model.
-  documents: { client: MessagesClient; model: string };
-};
-
-export function createConverseClient({ aws, documents }: ConverseClientOptions): MessagesClient {
-  const create = async (params: CreateParams): Promise<Anthropic.Message> => {
-    if (hasDocument(params)) {
-      return documents.client.messages.create({ ...params, model: documents.model });
-    }
+export function createConverseClient({ aws }: ConverseClientOptions): MessagesClient {
+  const create = async (request: CreateParams): Promise<Anthropic.Message> => {
+    const params = await pdfsAsImages(request);
     const system = `${systemText(params.system)}${choiceNote(params.tool_choice)}`.trim();
     const toolConfig = toToolConfig(params.tools);
     const res = await aws.send(new ConverseCommand({

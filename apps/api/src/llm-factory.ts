@@ -35,12 +35,10 @@ const bedrockClient = (): AnthropicBedrock => {
   return bedrock;
 };
 
-// Qwen reads photos but not PDFs, so those go to Claude Haiku 4.5 in the same account.
 let converse: MessagesClient | undefined;
 const converseClient = (): MessagesClient => {
   converse ??= createConverseClient({
     aws: new BedrockRuntimeClient({ region: bedrockRegion(), maxAttempts: 2 }),
-    documents: { client: bedrockClient(), model: MODEL_SPECS.bedrock['claude-haiku-4-5'].id },
   });
   return converse;
 };

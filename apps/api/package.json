@@ -7,7 +7,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "test": "vitest run",
-    "bundle": "rm -rf dist && esbuild src/handler.ts --bundle --platform=node --target=node24 --format=cjs --minify --outfile=dist/handler.js",
+    "bundle": "rm -rf dist && esbuild src/handler.ts --bundle --platform=node --target=node24 --format=cjs --alias:@hyzyla/pdfium=./node_modules/@hyzyla/pdfium/dist/index.cjs --minify --outfile=dist/handler.js && cp node_modules/@hyzyla/pdfium/dist/pdfium.wasm dist/",
     "copy-legacy": "tsx scripts/copy-legacy.ts"
   },
   "dependencies": {
@@ -26,6 +26,7 @@
     "@aws-sdk/s3-request-presigner": "^3.658.0",
     "@carlog/contracts": "workspace:*",
     "@carlog/domain": "workspace:*",
+    "@hyzyla/pdfium": "3.0.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "jose": "^6",
     "web-push": "^3.6.7",
