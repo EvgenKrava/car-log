@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { ConverseCommand, ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
 import { CHAT_TOOLS, type CarChatContext } from '@carlog/domain';
-import { ClaudeLlmProvider, type MessagesClient } from './claude-llm-provider';
+import { ClaudeLlmProvider } from './claude-llm-provider';
 import { createConverseClient } from './converse-client';
+import { pdfOf } from './pdf-fixture';
 
 const ctx: CarChatContext = {
   car: { make: 'VW', model: 'Golf', fuelType: 'petrol', mileage: 1000 }, events: [], reminders: [],
@@ -12,13 +13,9 @@ const answer = (content: unknown[], stopReason = 'end_turn') =>
 
 const setup = (res: ConverseCommandOutput) => {
   const send = vi.fn<(cmd: ConverseCommand) => Promise<ConverseCommandOutput>>(async () => res);
-  const claude = vi.fn(async () => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't', name: 'record_events', input: { events: ['pdf'] } }] }));
-  const client = createConverseClient({
-    aws: { send } as never,
-    documents: { client: { messages: { create: claude } } as unknown as MessagesClient, model: 'claude-id' },
-  });
+  const client = createConverseClient({ aws: { send } as never });
   const llm = new ClaudeLlmProvider({ client, model: { id: 'qwen-id', effort: false }, label: 't' });
-  return { llm, claude, send, input: (i = 0) => send.mock.calls[i]![0].input };
+  return { llm, send, input: (i = 0) => send.mock.calls[i]![0].input };
 };
 
 describe('createConverseClient', () => {
@@ -52,21 +49,21 @@ describe('createConverseClient', () => {
   });
 
   it('sends a photo as bytes and asks for the extraction tool in words', async () => {
-    const { llm, input, claude } = setup(answer([{ toolUse: { toolUseId: 'x', name: 'record_events', input: { events: [] } } }], 'tool_use'));
+    const { llm, input } = setup(answer([{ toolUse: { toolUseId: 'x', name: 'record_events', input: { events: [] } } }], 'tool_use'));
     const out = await llm.extractEventsFromDocument(Buffer.from('jpg').toString('base64'), 'image/jpeg', { car: { make: 'VW', model: 'Golf' } });
     expect(out).toEqual({ events: [] });
     const image = input().messages?.[0]?.content?.[0]?.image;
     expect(image?.format).toBe('jpeg');
     expect(Buffer.from(image!.source!.bytes!).toString()).toBe('jpg');
     expect(input().system?.[0]?.text).toContain('record_events');
-    expect(claude).not.toHaveBeenCalled();
   });
 
-  it('hands a PDF to the Claude model, which can read it', async () => {
-    const { llm, send, claude } = setup(answer([]));
-    const out = await llm.extractEventsFromDocument('cGRm', 'application/pdf', { car: { make: 'VW', model: 'Golf' } });
-    expect(out).toEqual({ events: ['pdf'] });
-    expect(send).not.toHaveBeenCalled();
-    expect(claude).toHaveBeenCalledWith(expect.objectContaining({ model: 'claude-id' }));
+  it('sends a PDF as pictures of its pages', async () => {
+    const { llm, input } = setup(answer([{ toolUse: { toolUseId: 'x', name: 'record_events', input: { events: [] } } }], 'tool_use'));
+    const pdf = pdfOf(2).toString('base64');
+    expect(await llm.extractEventsFromDocument(pdf, 'application/pdf', { car: { make: 'VW', model: 'Golf' } })).toEqual({ events: [] });
+    const content = input().messages?.[0]?.content ?? [];
+    expect(content.map((b) => b.image?.format)).toEqual(['png', 'png', undefined]);
+    expect(input().modelId).toBe('qwen-id');
   });
 });

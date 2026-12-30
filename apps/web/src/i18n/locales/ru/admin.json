@@ -13,7 +13,7 @@
   "aiModel_qwen3-vl": "Qwen3 VL",
   "aiModel_claude-haiku-5-5": "Haiku 5.5",
   "aiModel_claude-haiku-4-5": "Haiku 4.5",
-  "aiModelNote_qwen3-vl": "Китайская модель от Alibaba, работает внутри AWS. Вдвое дешевле Haiku 4.5 и лучше читала фото в наших тестах. PDF вместо неё читает Haiku 4.5.",
+  "aiModelNote_qwen3-vl": "Китайская модель от Alibaba, работает внутри AWS. Вдвое дешевле Haiku 4.5 и лучше читала фото в наших тестах. PDF получает как снимки страниц, не больше 8.",
   "aiModelNote_claude-haiku-5-5": "Новее и дешевле. На Bedrock нужна квота AWS для этого аккаунта, поэтому перед сохранением нажмите «Проверить».",
   "aiModelNote_claude-haiku-4-5": "Модель, с которой CarLog запускался.",
   "aiKey": "API-ключ Claude",

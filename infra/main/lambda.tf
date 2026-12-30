@@ -20,7 +20,8 @@ resource "aws_lambda_function" "api" {
   # 300 s: detached import-worker invocations (async self-invoke) chunk large files through
   # the model and need minutes. HTTP calls are still capped at 30 s by API Gateway.
   timeout     = 300
-  memory_size = 256
+  # 512 MB: drawing the pages of a PDF for the model takes about 80 MB on top of the handler.
+  memory_size = 512
   # No reserved concurrency: the account's concurrency quota is 10 and AWS rejects any reservation.
 
   environment {
