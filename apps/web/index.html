@@ -13,9 +13,56 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>CarLog</title>
+    <style>
+      /* The loading screen. It is in the page itself so that it shows before any script arrives;
+         src/components/Splash.tsx decides when it goes. Without motion the drawing just stands still. */
+      #splash { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; overflow: hidden; background: #ff7a45; transition: opacity 0.25s ease-out, visibility 0s 0.25s; }
+      @media (prefers-color-scheme: dark) { #splash:not([data-theme='light']) { background: #43291f; } }
+      #splash[data-theme='dark'] { background: #43291f; }
+      #splash.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+      #splash:not(.is-done) { transition: none; }
+      #splash svg { width: min(68vw, 320px); height: auto; overflow: visible; }
+      .sp-far { animation: sp-far 7s linear infinite; }
+      .sp-road { animation: sp-road 0.7s linear infinite; }
+      .sp-wheel { animation: sp-turn 0.7s linear infinite; }
+      .sp-body { animation: sp-bob 0.7s ease-in-out infinite; }
+      .sp-puff { opacity: 0; transform-box: fill-box; transform-origin: center; animation: sp-puff 1.2s ease-out infinite; }
+      .sp-puff + .sp-puff { animation-delay: 0.4s; }
+      .sp-puff + .sp-puff + .sp-puff { animation-delay: 0.8s; }
+      @keyframes sp-far { to { transform: translateX(-320px); } }
+      @keyframes sp-road { to { transform: translateX(-80px); } }
+      @keyframes sp-turn { to { transform: rotate(360deg); } }
+      @keyframes sp-bob { 25% { transform: translateY(-1.5px) rotate(-0.3deg); } 60% { transform: translateY(1.5px) rotate(0.2deg); } }
+      @keyframes sp-puff { 0% { opacity: 0.75; transform: scale(0.4); } 100% { opacity: 0; transform: translate(-54px, -20px) scale(1.7); } }
+      #splash.is-done * { animation-play-state: paused; }
+      @media (prefers-reduced-motion: reduce) { #splash * { animation: none; } }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="splash" aria-hidden="true">
+      <svg viewBox="0 0 320 150" focusable="false">
+        <g class="sp-far" fill="#fff8f1" opacity="0.2"><g transform="translate(-960 0)"><g transform="translate(40 114) scale(1)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(150 114) scale(0.7)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(275 114) scale(1.2)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g></g><g transform="translate(-640 0)"><g transform="translate(40 114) scale(1)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(150 114) scale(0.7)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(275 114) scale(1.2)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g></g><g transform="translate(-320 0)"><g transform="translate(40 114) scale(1)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(150 114) scale(0.7)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(275 114) scale(1.2)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g></g><g transform="translate(0 0)"><g transform="translate(40 114) scale(1)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(150 114) scale(0.7)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(275 114) scale(1.2)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g></g><g transform="translate(320 0)"><g transform="translate(40 114) scale(1)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(150 114) scale(0.7)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(275 114) scale(1.2)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g></g><g transform="translate(640 0)"><g transform="translate(40 114) scale(1)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(150 114) scale(0.7)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(275 114) scale(1.2)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g></g><g transform="translate(960 0)"><g transform="translate(40 114) scale(1)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(150 114) scale(0.7)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(275 114) scale(1.2)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g></g><g transform="translate(1280 0)"><g transform="translate(40 114) scale(1)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(150 114) scale(0.7)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g><g transform="translate(275 114) scale(1.2)"><path d="M-3-22h6V0h-6z" /><circle cy="-38" r="21" /><circle cx="-13" cy="-26" r="13" /><circle cx="14" cy="-27" r="14" /></g></g></g>
+        <path d="M-1600 114h3520" stroke="#fff8f1" stroke-width="4" opacity="0.55" />
+        <path class="sp-road" d="M-1600 134h3600" stroke="#fff8f1" stroke-width="5" stroke-linecap="round" stroke-dasharray="36 44" opacity="0.8" />
+        <g fill="#fff8f1"><circle class="sp-puff" cx="2" cy="92" r="8" /><circle class="sp-puff" cx="2" cy="92" r="8" /><circle class="sp-puff" cx="2" cy="92" r="8" /></g>
+        <g class="sp-body">
+          <path d="M306 82c2-14-4-22-20-26l-43-7C224 33 203 21 171 20h-37C106 21 84 33 66 47L32 54c-14 3-20 12-20 25v7c0 5 3 8 8 8h280c4 0 6-3 6-7z" fill="#fff8f1" />
+          <path d="M12 76h294v11c0 4-2 7-6 7H20c-5 0-8-3-8-8z" fill="#f3d9c6" />
+          <path d="M229 49c-15-12-33-20-56-21h-11v21zM152 28h-17c-21 1-39 9-53 21h70z" fill="#2a2140" />
+          <path d="M157 54v32M95 56c-3 9-3 17 0 26" stroke="#f3d9c6" stroke-width="2.5" fill="none" />
+          <path d="M168 61h15M104 61h15" stroke="#2a2140" stroke-width="3.5" stroke-linecap="round" />
+          <path d="M304 66c-9 0-17-2-21-8l8 1c7 1 11 3 13 7z" fill="#ffc94d" />
+          <path d="M13 66c7 0 11-3 12-9l-5 2c-4 2-6 4-7 7z" fill="#d93a4a" />
+        </g>
+        <g transform="translate(72 92)"><g class="sp-wheel"><circle r="22" fill="#2a2140" /><circle r="13" fill="#f3d9c6" /><path d="M0 0V-13M0 0L12.4-4M0 0L7.6 10.5M0 0L-7.6 10.5M0 0L-12.4-4" stroke="#2a2140" stroke-width="3.5" /><circle r="4" fill="#2a2140" /></g></g>
+        <g transform="translate(246 92)"><g class="sp-wheel"><circle r="22" fill="#2a2140" /><circle r="13" fill="#f3d9c6" /><path d="M0 0V-13M0 0L12.4-4M0 0L7.6 10.5M0 0L-7.6 10.5M0 0L-12.4-4" stroke="#2a2140" stroke-width="3.5" /><circle r="4" fill="#2a2140" /></g></g>
+      </svg>
+    </div>
+    <script>
+      // The theme chosen in the profile wins over the system one here too (see lib/theme-mode.tsx).
+      try { document.getElementById('splash').dataset.theme = localStorage.getItem('carlog.theme') || 'system'; } catch { /* storage blocked */ }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

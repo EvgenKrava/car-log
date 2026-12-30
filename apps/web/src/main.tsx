@@ -4,7 +4,7 @@ import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import '@fontsource/nunito/900.css';
 import './i18n';
-import { lazy, StrictMode, Suspense } from 'react';
+import { lazy, StrictMode, Suspense, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useMediaQuery, CssBaseline, ThemeProvider } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -20,7 +20,7 @@ import { Login } from './routes/auth/Login';
 import { Callback } from './routes/Callback';
 import { InstallPrompt } from './components/InstallPrompt';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { RouteFallback } from './components/RouteFallback';
+import { releaseSplash, Splash } from './components/Splash';
 
 // Eager: Login (logged-out entry), Garage + Vehicle (core), Callback (OAuth return).
 // Everything else loads on first visit.
@@ -34,6 +34,7 @@ import { PushRefresh } from './components/PushRefresh';
 const queryClient = new QueryClient();
 
 function Root() {
+  useLayoutEffect(releaseSplash, []);
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
   // User preference (Profile → Settings) wins; "system" follows the OS.
   const { mode } = useThemeMode();
@@ -46,7 +47,7 @@ function Root() {
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
             <ErrorBoundary>
-            <Suspense fallback={<RouteFallback />}>
+            <Suspense fallback={<Splash />}>
             <Routes>
               {/* onlytools.click is the landing; the app's own root opens the garage. */}
               <Route path="/" element={<Navigate to={GARAGE_PATH} replace />} />

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, CircularProgress } from '@mui/material';
+import { Splash } from '../components/Splash';
 import { Hub } from 'aws-amplify/utils';
 import { getCurrentUser } from 'aws-amplify/auth';
 import { useAuth } from '../auth';
@@ -33,5 +33,5 @@ export function Callback() {
     if (failed) navigate('/login?retry', { replace: true });
   }, [failed, navigate]);
 
-  return <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '100vh' }}><CircularProgress /></Box>;
+  return <Splash />;
 }
